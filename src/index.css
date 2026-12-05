@@ -1,0 +1,331 @@
+/*
+ * Global stylesheet.
+ *
+ * Sections:
+ * 1. Base resets, font, and scrollbar styling
+ * 2. Custom 3D cover / optical-disc helpers
+ * 3. XERO boot-intro keyframes and animation classes
+ *
+ * Most visual theming is done with Tailwind classes in components. Change the
+ * default font here; change colors in `src/lib/artwork/themes.ts` (procedural
+ * themes) or directly in the component class lists.
+ */
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  input,
+  textarea,
+  select {
+    user-select: text;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.04);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.28);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45);
+  }
+}
+
+/* Shared 3D stage for the carousel/grid cover cases. */
+.aurora-stage-3d {
+  perspective: 1800px;
+  perspective-origin: 50% 48%;
+}
+
+.aurora-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.xero-crisp-3d {
+  outline: 1px solid transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+.xero-hq-image {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: high-quality;
+}
+
+/* Diagonal light reflection on flat cover tiles. */
+.aurora-cover-sheen {
+  background: linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.10) 24%,
+    rgba(255, 255, 255, 0) 48%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+}
+
+/* Punches a genuine transparent spindle hole through the center of the 3D optical disc */
+.xero-disc-mask {
+  mask-image: radial-gradient(
+    circle at center,
+    transparent 0%,
+    transparent 11%,
+    black 11.8%,
+    black 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle at center,
+    transparent 0%,
+    transparent 11%,
+    black 11.8%,
+    black 100%
+  );
+}
+
+/* Realistic CD / Blu-ray holographic light-diffraction conic sheen */
+.xero-disc-iridescence {
+  background: conic-gradient(
+    from 20deg,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.55) 26deg,
+    rgba(125, 211, 252, 0.42) 48deg,
+    rgba(244, 114, 182, 0.34) 72deg,
+    transparent 108deg,
+    transparent 180deg,
+    rgba(255, 255, 255, 0.52) 206deg,
+    rgba(167, 243, 208, 0.40) 228deg,
+    rgba(251, 191, 36, 0.30) 252deg,
+    transparent 288deg,
+    transparent 360deg
+  );
+}
+
+/* Optical disc rotation: slow idle spin, very fast while launching. */
+@keyframes xeroDiscSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.xero-disc-spin-idle {
+  animation: xeroDiscSlowSpin 22s linear infinite;
+}
+
+.xero-disc-spin-fast {
+  animation: xeroDiscSlowSpin 0.55s linear infinite;
+}
+
+/* Applied while a game runs: freezes all animation/transition work. */
+.aurora-paused * {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* Hide scrollbars but keep scrolling (used by the tab strip). */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* =========================================================
+   XERO Console Power-On Boot Sequence (60fps GPU Transforms)
+   ========================================================= */
+
+/* Left X blade slides in from the left. */
+@keyframes xeroBladeLeft {
+  0% {
+    transform: translate3d(-68px, 0, 0) scale(0.82);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Right X blade slides in from the right. */
+@keyframes xeroBladeRight {
+  0% {
+    transform: translate3d(68px, 0, 0) scale(0.82);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Top/bottom prism accents fade in after the blades lock. */
+@keyframes xeroCrownFade {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+}
+
+/* Expanding shockwave ring at the moment the blades meet. */
+@keyframes xeroImpactPulse {
+  0% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.9);
+    opacity: 0;
+  }
+}
+
+/* Orbiting halo arc around the emblem. */
+@keyframes xeroOrbitSpin {
+  0% {
+    transform: rotate(-90deg) scale(0.88);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: rotate(180deg) scale(1.04);
+    opacity: 0;
+  }
+}
+
+/* Letters rise and un-blur into place. */
+@keyframes xeroCharRise {
+  0% {
+    transform: translate3d(0, 16px, 0);
+    opacity: 0;
+    filter: blur(4px);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+/* White iris bloom that expands over the whole screen. */
+@keyframes xeroLightBloom {
+  0% {
+    transform: scale(0.05);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(26);
+    opacity: 1;
+  }
+}
+
+/* New Ø emblem: the oval body scales up into place. */
+@keyframes xeroOvalIn {
+  0% {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* New Ø emblem: the diagonal slash draws across from end to end. */
+@keyframes xeroSlashDraw {
+  0% {
+    stroke-dashoffset: 120;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.xero-blade-left {
+  will-change: transform, opacity;
+  animation: xeroBladeLeft 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.xero-blade-right {
+  will-change: transform, opacity;
+  animation: xeroBladeRight 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+/* Oval body of the new emblem: pop/scale in. */
+.xero-oval-in {
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: xeroOvalIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+}
+
+/* Diagonal slash of the new emblem: animated stroke draw-on. */
+.xero-slash-draw {
+  stroke-dasharray: 120;
+  animation: xeroSlashDraw 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
+}
+
+.xero-crown-accent {
+  transform-origin: center;
+  will-change: transform, opacity;
+  animation: xeroCrownFade 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.48s both;
+}
+
+.xero-impact-ring {
+  will-change: transform, opacity;
+  animation: xeroImpactPulse 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.52s both;
+}
+
+.xero-orbit-arc {
+  will-change: transform, opacity;
+  animation: xeroOrbitSpin 1.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+
+.xero-char-in {
+  will-change: transform, opacity;
+  animation: xeroCharRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.xero-iris-bloom {
+  will-change: transform, opacity;
+  animation: xeroLightBloom 0.68s cubic-bezier(0.32, 0, 0.15, 1) forwards;
+}

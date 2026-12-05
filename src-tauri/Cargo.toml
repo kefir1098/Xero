@@ -1,0 +1,28 @@
+[package]
+name = "aurora-desk"
+version = "1.0.0"
+description = "Aurora Desk — Native Windows Game & Emulator Dashboard"
+authors = ["Aurora Desk"]
+edition = "2021"
+
+[lib]
+name = "aurora_desk_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+walkdir = "2"
+ureq = { version = "2.10", default-features = false, features = ["native-tls", "json"] }
+native-tls = "0.2"
+urlencoding = "2.1"
+base64 = "0.22"
+
