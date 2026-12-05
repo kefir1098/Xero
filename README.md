@@ -2,6 +2,8 @@
 
 **Aurora Desk** is a standalone, 100% offline-first Windows 10/11 desktop game and emulator dashboard inspired by the Xbox 360 Aurora Dashboard, built with **Tauri v2** (Rust + SQLite) and **React, TypeScript, Vite & Tailwind CSS**.
 
+![Aurora Desk 3D Coverflow](screenshots/coverflow.png)
+
 ## Features
 
 - **3D Cover Carousel & Clean Grid View**: Hardware-accelerated 3D Coverflow shelf with critically-damped spring scrolling, windowed DOM virtualization for 200+ game libraries, floor reflections, and one-key toggle (`V` / `View` / `Share`) to a responsive 2D Grid View.
