@@ -1,4 +1,5 @@
-import type { ViewMode } from "@/types/models";
+import type { ThemeMode, ViewMode } from "@/types/models";
+import { applyThemeToDocument, THEME_STORAGE_KEY } from "@/lib/theme";
 import {
   bootGuards,
   savedBootIntro,
@@ -6,6 +7,7 @@ import {
   savedCoverPolicy,
   savedGoldbergSourceDir,
   savedMinimize,
+  savedThemeMode,
   savedViewMode,
 } from "@/store/helpers";
 import type { LibraryStoreState, SettingsTab } from "@/store/types";
@@ -22,6 +24,8 @@ export type UiSlice = Pick<
   | "viewMode"
   | "gridColumns"
   | "focusedIndex"
+  | "themeMode"
+  | "isDark"
   | "minimizeOnLaunch"
   | "autoCoverPolicy"
   | "bootIntroEnabled"
@@ -51,6 +55,9 @@ export type UiSlice = Pick<
   | "moveFocus"
   | "focusGameById"
   | "setMinimizeOnLaunch"
+  | "setThemeMode"
+  | "toggleTheme"
+  | "syncResolvedTheme"
   | "setAutoCoverPolicy"
   | "setBootIntroEnabled"
   | "setBootSoundEnabled"
@@ -79,6 +86,8 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
   gridColumns: 5,
   focusedIndex: 0,
 
+  themeMode: savedThemeMode,
+  isDark: applyThemeToDocument(savedThemeMode),
   minimizeOnLaunch: savedMinimize,
   autoCoverPolicy: savedCoverPolicy,
   bootIntroEnabled: savedBootIntro,
@@ -173,6 +182,26 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
   },
 
   // ---- Persisted preferences ----------------------------------------------------
+  setThemeMode: (mode: ThemeMode) => {
+    localStorage.setItem(THEME_STORAGE_KEY, mode);
+    const isDark = applyThemeToDocument(mode);
+    set({ themeMode: mode, isDark });
+  },
+
+  toggleTheme: () => {
+    const next: ThemeMode = get().isDark ? "light" : "dark";
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+    const isDark = applyThemeToDocument(next);
+    set({ themeMode: next, isDark });
+  },
+
+  syncResolvedTheme: (isDark: boolean, mode?: ThemeMode) => {
+    set((s) => ({
+      isDark,
+      themeMode: mode ?? s.themeMode,
+    }));
+  },
+
   setMinimizeOnLaunch: (val) => {
     localStorage.setItem("aurora.minimizeOnLaunch", String(val));
     set({ minimizeOnLaunch: val });

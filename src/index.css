@@ -11,11 +11,16 @@
  * themes) or directly in the component class lists.
  */
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     color-scheme: light;
     font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  }
+
+  :root.dark {
+    color-scheme: dark;
   }
 
   * {
@@ -61,14 +66,35 @@
     background: rgba(15, 23, 42, 0.04);
   }
 
+  .dark ::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
   ::-webkit-scrollbar-thumb {
     background: rgba(100, 116, 139, 0.28);
     border-radius: 9999px;
   }
 
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.24);
+  }
+
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(100, 116, 139, 0.45);
   }
+
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.42);
+  }
+}
+
+/* Bottom controller hint legibility glow (light vs dark). */
+.xero-hint-label {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9), 0 0 10px rgba(255, 255, 255, 0.55);
+}
+
+.dark .xero-hint-label {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 
 /* Shared 3D stage for the carousel/grid cover cases. */

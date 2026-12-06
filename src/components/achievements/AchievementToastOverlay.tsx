@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Trophy } from "lucide-react";
+import { applyThemeToDocument, readSavedThemeMode } from "@/lib/theme";
 import type { AchievementUnlockNotice } from "@/types/models";
 
 /**
@@ -74,6 +75,8 @@ export const AchievementToastOverlay: React.FC = () => {
 
     // Rust emits this event when an achievement is unlocked or test-fired.
     void listen<AchievementUnlockNotice>("show-achievement-toast", (event) => {
+      // Re-read latest theme preference each time the toast pops up.
+      applyThemeToDocument(readSavedThemeMode());
       setNotice(event.payload);
       setVisible(true);
       playAchievementUnlockChime();
@@ -97,7 +100,7 @@ export const AchievementToastOverlay: React.FC = () => {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-transparent p-2.5">
       <div
-        className={`flex w-full items-center gap-3.5 rounded-2xl border border-white/95 bg-[#fbfcfd]/95 px-4 py-3 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.24)] backdrop-blur-xl transition-all duration-300 ease-out ${
+        className={`flex w-full items-center gap-3.5 rounded-2xl border border-white/95 bg-[#fbfcfd]/95 px-4 py-3 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.24)] backdrop-blur-xl transition-all duration-300 ease-out dark:border-white/[0.11] dark:bg-[#181b22]/96 dark:text-slate-100 dark:shadow-[0_16px_38px_rgba(0,0,0,0.65)] ${
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "translate-y-3 scale-95 opacity-0"
@@ -117,18 +120,18 @@ export const AchievementToastOverlay: React.FC = () => {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-extrabold tracking-[0.14em] uppercase text-[#e45040]">
+            <span className="text-[10px] font-extrabold tracking-[0.14em] uppercase text-[#e45040] dark:text-[#ff7868]">
               Achievement Unlocked
             </span>
-            <span className="truncate text-[10px] font-semibold text-slate-400">
+            <span className="truncate text-[10px] font-semibold text-slate-400 dark:text-slate-500">
               {notice.gameTitle}
             </span>
           </div>
-          <div className="mt-0.5 truncate text-sm font-extrabold text-slate-900">
+          <div className="mt-0.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">
             {notice.achievementTitle}
           </div>
           {notice.description && (
-            <div className="truncate text-[11px] text-slate-500">
+            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
               {notice.description}
             </div>
           )}

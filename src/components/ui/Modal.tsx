@@ -30,7 +30,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
       {/* Backdrop: click-to-dismiss. Sits behind the children (panel z-10). */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-900/25 backdrop-blur-xs"
+        className="absolute inset-0 bg-slate-900/25 backdrop-blur-xs dark:bg-black/60"
       />
       {children}
     </div>

@@ -174,7 +174,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
             e.stopPropagation();
             moveFocus(-1);
           }}
-          className="absolute top-1/2 left-6 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-white/85 text-slate-600 opacity-0 shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all group-hover/stage:opacity-100 hover:scale-105 hover:bg-white hover:text-slate-900"
+          className="absolute top-1/2 left-6 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-white/85 text-slate-600 opacity-0 shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all group-hover/stage:opacity-100 hover:scale-105 hover:bg-white hover:text-slate-900 dark:border-white/[0.10] dark:bg-[#1c2029]/90 dark:text-slate-300 dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] dark:hover:bg-[#252a36] dark:hover:text-white"
           title="Previous Game"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -188,7 +188,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
             e.stopPropagation();
             moveFocus(1);
           }}
-          className="absolute top-1/2 right-6 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-white/85 text-slate-600 opacity-0 shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all group-hover/stage:opacity-100 hover:scale-105 hover:bg-white hover:text-slate-900"
+          className="absolute top-1/2 right-6 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-white/85 text-slate-600 opacity-0 shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md transition-all group-hover/stage:opacity-100 hover:scale-105 hover:bg-white hover:text-slate-900 dark:border-white/[0.10] dark:bg-[#1c2029]/90 dark:text-slate-300 dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] dark:hover:bg-[#252a36] dark:hover:text-white"
           title="Next Game"
         >
           <ChevronRight className="h-5 w-5" />
@@ -316,10 +316,10 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
       {games.length > 1 && (
         <div className="relative z-20 mt-1 flex w-[260px] max-w-[70%] flex-col items-center gap-1.5 md:w-[320px]">
           {/* 1-based position out of the total (e.g. 4 / 7) with high-contrast pill backing. */}
-          <div className="inline-flex items-center rounded-full bg-white/88 px-2.5 py-0.5 text-[12px] tracking-[0.12em] tabular-nums shadow-[0_1px_3px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/[0.09] backdrop-blur-xs">
-            <span className="font-extrabold text-[#171c26]">{clampedFocus + 1}</span>
-            <span className="mx-1.5 font-semibold text-[#687285]">/</span>
-            <span className="font-bold text-[#333b4a]">{games.length}</span>
+          <div className="inline-flex items-center rounded-full bg-white/88 px-2.5 py-0.5 text-[12px] tracking-[0.12em] tabular-nums shadow-[0_1px_3px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/[0.09] backdrop-blur-xs dark:bg-[#1c2029]/90 dark:shadow-[0_2px_6px_rgba(0,0,0,0.4)] dark:ring-white/[0.10]">
+            <span className="font-extrabold text-[#171c26] dark:text-[#f3f5f9]">{clampedFocus + 1}</span>
+            <span className="mx-1.5 font-semibold text-[#687285] dark:text-[#7c8698]">/</span>
+            <span className="font-bold text-[#333b4a] dark:text-[#bcc4d4]">{games.length}</span>
           </div>
 
           <div
@@ -337,7 +337,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
             className="group/scrub relative flex h-4 w-full cursor-pointer touch-none items-center"
           >
             {/* Slim track with coral fill up to the focused game. */}
-            <div className="h-[3.5px] w-full overflow-hidden rounded-full bg-slate-900/[0.14]">
+            <div className="h-[3.5px] w-full overflow-hidden rounded-full bg-slate-900/[0.14] dark:bg-white/[0.14]">
               <div
                 className="h-full rounded-full bg-[#eb5747] transition-[width] duration-150"
                 style={{ width: `${scrubPct}%` }}
@@ -345,7 +345,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
             </div>
             {/* Thumb appears on hover / while dragging. */}
             <div
-              className={`pointer-events-none absolute top-1/2 z-10 h-2.5 w-2.5 rounded-full bg-[#eb5747] shadow-[0_0_0_3px_rgba(255,255,255,0.7)] transition-opacity duration-150 ${
+              className={`pointer-events-none absolute top-1/2 z-10 h-2.5 w-2.5 rounded-full bg-[#eb5747] shadow-[0_0_0_3px_rgba(255,255,255,0.7)] transition-opacity duration-150 dark:shadow-[0_0_0_3px_rgba(24,27,34,0.85)] ${
                 isScrubbing ? "opacity-100" : "opacity-0 group-hover/scrub:opacity-100"
               }`}
               style={{ left: `${scrubPct}%`, transform: "translate(-50%, -50%)" }}

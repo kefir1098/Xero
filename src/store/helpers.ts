@@ -1,4 +1,5 @@
-import type { AutoCoverPolicy, GameRecord, SortBy, ViewMode } from "@/types/models";
+import type { AutoCoverPolicy, GameRecord, SortBy, ThemeMode, ViewMode } from "@/types/models";
+import { readSavedThemeMode } from "@/lib/theme";
 
 // ---------------------------------------------------------------------------
 // Persisted preference defaults
@@ -36,6 +37,8 @@ export const savedGoldbergSourceDir: string =
   typeof localStorage !== "undefined"
     ? localStorage.getItem("xero.goldbergSourceDir") ?? ""
     : "";
+
+export const savedThemeMode: ThemeMode = readSavedThemeMode();
 
 /**
  * Shared guard so the "missing covers" prompt only fires once per app launch,

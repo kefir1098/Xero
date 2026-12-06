@@ -6,8 +6,10 @@ import {
   GalleryHorizontalEnd,
   Gamepad2,
   LayoutGrid,
+  Moon,
   Plus,
   Search,
+  Sun,
   X,
 } from "lucide-react";
 import { windowControls } from "@/lib/tauri";
@@ -52,6 +54,8 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
   const openAddGameModal = useLibraryStore((s) => s.openAddGameModal);
   const openSettingsModal = useLibraryStore((s) => s.openSettingsModal);
   const runLibraryScan = useLibraryStore((s) => s.runLibraryScan);
+  const isDark = useLibraryStore((s) => s.isDark);
+  const toggleTheme = useLibraryStore((s) => s.toggleTheme);
 
   const [clockText, setClockText] = useState(() => formatClockTime(new Date()));
   const [searchExpanded, setSearchExpanded] = useState(false);
@@ -95,7 +99,7 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
       {/* Center: category/platform/collection tabs (L1/R1 hints included). */}
       <nav className="mx-4 flex min-w-0 items-center gap-6 overflow-x-auto py-2 no-scrollbar md:gap-9">
         {lastInputDevice !== "keyboard" && (
-          <span className="shrink-0 rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-500">
+          <span className="shrink-0 rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-500 dark:bg-white/[0.08] dark:text-slate-400">
             {lastInputDevice === "playstation" ? "L1" : "LB"}
           </span>
         )}
@@ -109,8 +113,8 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
               onClick={() => setActiveTab(tab.id)}
               className={`relative shrink-0 rounded-lg px-2 py-1.5 text-[13px] tracking-[0.09em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f06252]/45 ${
                 active
-                  ? "font-bold text-[#1f242e]"
-                  : "font-medium text-[#68707e] hover:text-[#252a34]"
+                  ? "font-bold text-[#1f242e] dark:text-[#f3f5f9]"
+                  : "font-medium text-[#68707e] hover:text-[#252a34] dark:text-[#8b94a6] dark:hover:text-[#e4e8f1]"
               }`}
             >
               <span>{tab.label}</span>
@@ -122,140 +126,155 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
         })}
 
         {lastInputDevice !== "keyboard" && (
-          <span className="shrink-0 rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-500">
+          <span className="shrink-0 rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-slate-500 dark:bg-white/[0.08] dark:text-slate-400">
             {lastInputDevice === "playstation" ? "R1" : "RB"}
           </span>
         )}
       </nav>
 
-      {/* Right: frosted quick-tools capsule (hidden on Achievements), settings, and live clock. */}
-      <div className="flex shrink-0 items-center gap-3">
+      {/* Right: frosted quick-tools capsule (hidden on Achievements), theme, settings, and live clock. */}
+      <div className="flex shrink-0 items-center gap-2.5">
         {activeTabId !== "achievements" && (
-          <div className="flex items-center gap-1 rounded-full border border-white/90 bg-white/68 px-2 py-1 shadow-[0_6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md">
-          {/* Expandable Instant Search */}
-          <div
-            className={`relative flex items-center transition-all duration-200 ${
-              searchExpanded ? "w-40 md:w-48" : "w-7"
-            }`}
-          >
-            {searchExpanded ? (
-              <>
-                <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onBlur={() => {
-                    if (!searchQuery) setSearchExpanded(false);
-                  }}
-                  placeholder="Search..."
-                  className="h-7 w-full rounded-full bg-slate-100/80 pl-8 pr-6 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setSearchExpanded(false);
-                  }}
-                  className="absolute right-1.5 text-slate-400 hover:text-slate-700"
-                  title="Close Search"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </>
-            ) : (
-              <>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  tabIndex={-1}
-                  onFocus={() => setSearchExpanded(true)}
-                  className="sr-only"
-                  readOnly
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchExpanded(true);
-                    window.setTimeout(() => searchInputRef.current?.focus(), 20);
-                  }}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900"
-                  title="Search Library (/ or Ctrl+F)"
-                >
-                  <Search className="h-3.5 w-3.5 stroke-[1.9]" />
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Sort Dropdown */}
-          <div className="relative hidden xl:flex items-center">
-            <ArrowUpDown className="pointer-events-none absolute left-2 h-3 w-3 text-[#656e7e]" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortBy)}
-              aria-label="Sort library"
-              className="h-7 cursor-pointer appearance-none rounded-full bg-transparent pl-6 pr-2.5 text-[11px] font-semibold text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900 focus:outline-none"
-            >
-              <option value="title-asc">A–Z</option>
-              <option value="title-desc">Z–A</option>
-              <option value="last-played">Recent</option>
-              <option value="recently-added">Added</option>
-              <option value="most-played">Playtime</option>
-            </select>
-          </div>
-
-          {/* Toggle Shelf / Grid View */}
-          <button
-            type="button"
-            onClick={toggleViewMode}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900"
-            title={
-              viewMode === "carousel"
-                ? "Switch to Clean Grid View (V)"
-                : "Switch to 3D Cover Shelf (V)"
-            }
-          >
-            {viewMode === "carousel" ? (
-              <LayoutGrid className="h-3.5 w-3.5 stroke-[1.9]" />
-            ) : (
-              <GalleryHorizontalEnd className="h-3.5 w-3.5 stroke-[1.9]" />
-            )}
-          </button>
-
-          {/* Add Game Button */}
-          <button
-            type="button"
-            onClick={() => openAddGameModal()}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-[#f06252]/12 hover:text-[#eb5747]"
-            title="Add Game or ROM"
-          >
-            <Plus className="h-4 w-4 stroke-[2.1]" />
-          </button>
-
-          {/* Quick Scan Button */}
-          <button
-            type="button"
-            onClick={handleScanClick}
-            disabled={isScanning}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900 disabled:opacity-40"
-            title="Scan Watched Folders"
-          >
-            <FolderSync
-              className={`h-3.5 w-3.5 stroke-[1.9] ${
-                isScanning ? "animate-spin text-[#eb5747]" : ""
+          <div className="flex items-center gap-1 rounded-full border border-white/90 bg-white/68 px-2 py-1 shadow-[0_6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md dark:border-white/[0.09] dark:bg-[#1a1e27]/80 dark:shadow-[0_8px_24px_rgba(0,0,0,0.34)]">
+            {/* Expandable Instant Search */}
+            <div
+              className={`relative flex items-center transition-all duration-200 ${
+                searchExpanded ? "w-40 md:w-48" : "w-7"
               }`}
-            />
-          </button>
+            >
+              {searchExpanded ? (
+                <>
+                  <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onBlur={() => {
+                      if (!searchQuery) setSearchExpanded(false);
+                    }}
+                    placeholder="Search..."
+                    className="h-7 w-full rounded-full bg-slate-100/80 pl-8 pr-6 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none dark:bg-[#11141a] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:bg-[#141820]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setSearchExpanded(false);
+                    }}
+                    className="absolute right-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    title="Close Search"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    tabIndex={-1}
+                    onFocus={() => setSearchExpanded(true)}
+                    className="sr-only"
+                    readOnly
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchExpanded(true);
+                      window.setTimeout(() => searchInputRef.current?.focus(), 20);
+                    }}
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900 dark:text-[#a2aab9] dark:hover:bg-white/[0.08] dark:hover:text-white"
+                    title="Search Library (/ or Ctrl+F)"
+                  >
+                    <Search className="h-3.5 w-3.5 stroke-[1.9]" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Sort Dropdown */}
+            <div className="relative hidden xl:flex items-center">
+              <ArrowUpDown className="pointer-events-none absolute left-2 h-3 w-3 text-[#656e7e] dark:text-[#8b94a6]" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortBy)}
+                aria-label="Sort library"
+                className="h-7 cursor-pointer appearance-none rounded-full bg-transparent pl-6 pr-2.5 text-[11px] font-semibold text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900 focus:outline-none dark:text-[#a2aab9] dark:hover:bg-white/[0.08] dark:hover:text-white"
+              >
+                <option value="title-asc" className="bg-white text-slate-800 dark:bg-[#1c2029] dark:text-slate-100">A–Z</option>
+                <option value="title-desc" className="bg-white text-slate-800 dark:bg-[#1c2029] dark:text-slate-100">Z–A</option>
+                <option value="last-played" className="bg-white text-slate-800 dark:bg-[#1c2029] dark:text-slate-100">Recent</option>
+                <option value="recently-added" className="bg-white text-slate-800 dark:bg-[#1c2029] dark:text-slate-100">Added</option>
+                <option value="most-played" className="bg-white text-slate-800 dark:bg-[#1c2029] dark:text-slate-100">Playtime</option>
+              </select>
+            </div>
+
+            {/* Toggle Shelf / Grid View */}
+            <button
+              type="button"
+              onClick={toggleViewMode}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900 dark:text-[#a2aab9] dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title={
+                viewMode === "carousel"
+                  ? "Switch to Clean Grid View (V)"
+                  : "Switch to 3D Cover Shelf (V)"
+              }
+            >
+              {viewMode === "carousel" ? (
+                <LayoutGrid className="h-3.5 w-3.5 stroke-[1.9]" />
+              ) : (
+                <GalleryHorizontalEnd className="h-3.5 w-3.5 stroke-[1.9]" />
+              )}
+            </button>
+
+            {/* Add Game Button */}
+            <button
+              type="button"
+              onClick={() => openAddGameModal()}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-[#f06252]/12 hover:text-[#eb5747] dark:text-[#a2aab9] dark:hover:bg-[#f06252]/18 dark:hover:text-[#ff7868]"
+              title="Add Game or ROM"
+            >
+              <Plus className="h-4 w-4 stroke-[2.1]" />
+            </button>
+
+            {/* Quick Scan Button */}
+            <button
+              type="button"
+              onClick={handleScanClick}
+              disabled={isScanning}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#555d6b] transition hover:bg-black/[0.05] hover:text-slate-900 disabled:opacity-40 dark:text-[#a2aab9] dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title="Scan Watched Folders"
+            >
+              <FolderSync
+                className={`h-3.5 w-3.5 stroke-[1.9] ${
+                  isScanning ? "animate-spin text-[#eb5747]" : ""
+                }`}
+              />
+            </button>
           </div>
         )}
+
+        {/* Quick Light / Dark Theme Toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="flex h-8 w-8 items-center justify-center rounded-full text-[#484f5d] transition hover:bg-black/[0.05] hover:text-slate-900 dark:text-[#b2bac9] dark:hover:bg-white/[0.08] dark:hover:text-white"
+          title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+        >
+          {isDark ? (
+            <Sun className="h-[18px] w-[18px] stroke-[1.8]" />
+          ) : (
+            <Moon className="h-[18px] w-[18px] stroke-[1.8]" />
+          )}
+        </button>
 
         {/* Gamepad / Console Settings Icon */}
         <button
           type="button"
           onClick={() => openSettingsModal("folders")}
-          className="relative flex h-8 w-8 items-center justify-center rounded-full text-[#484f5d] transition hover:bg-black/[0.05] hover:text-slate-900"
+          className="relative flex h-8 w-8 items-center justify-center rounded-full text-[#484f5d] transition hover:bg-black/[0.05] hover:text-slate-900 dark:text-[#b2bac9] dark:hover:bg-white/[0.08] dark:hover:text-white"
           title="Library, Folder Scanner & Emulator Manager (Start / Options)"
         >
           <Gamepad2 className="h-5 w-5 stroke-[1.75]" />
@@ -265,7 +284,7 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
         </button>
 
         {/* Live 24h Clock */}
-        <div className="flex items-center gap-1.5 text-[#484f5d]">
+        <div className="flex items-center gap-1.5 text-[#484f5d] dark:text-[#b2bac9]">
           <Clock className="h-4 w-4 stroke-[1.75]" />
           <span className="text-[14px] font-medium tabular-nums tracking-wide">
             {clockText}

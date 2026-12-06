@@ -282,10 +282,10 @@ export const AchievementsView: React.FC = () => {
   if (games.length === 0) {
     return (
       <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-6 text-center">
-        <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
           No Games in Library Yet
         </h2>
-        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500">
+        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
           Add your Steam or PC games first to manage and track achievements.
         </p>
         <button
@@ -325,10 +325,10 @@ export const AchievementsView: React.FC = () => {
     <div className="relative z-20 flex w-full flex-1 flex-col gap-5 overflow-hidden px-8 pb-3 pt-2 md:px-12">
       {/* ---- Minimal floating top title + overall unlocked counter ----------- */}
       <div className="flex items-center gap-3">
-        <h2 className="text-xs font-extrabold tracking-[0.18em] uppercase text-slate-500">
+        <h2 className="text-xs font-extrabold tracking-[0.18em] uppercase text-slate-500 dark:text-slate-400">
           Achievements
         </h2>
-        <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase text-slate-700 ring-1 ring-slate-900/[0.07]">
+        <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase text-slate-700 ring-1 ring-slate-900/[0.07] dark:bg-[#1c2029] dark:text-slate-200 dark:ring-white/[0.10]">
           {totalUnlockedAll}
           {totalPossibleAll > 0 ? ` / ${totalPossibleAll}` : ""} Unlocked
         </span>
@@ -377,8 +377,8 @@ export const AchievementsView: React.FC = () => {
                   <span
                     className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] uppercase ${
                       isSteamDetected
-                        ? "bg-sky-500/12 text-sky-700"
-                        : "bg-white/80 text-slate-600 ring-1 ring-slate-900/[0.07]"
+                        ? "bg-sky-500/12 text-sky-700 dark:bg-sky-500/18 dark:text-sky-300"
+                        : "bg-white/80 text-slate-600 ring-1 ring-slate-900/[0.07] dark:bg-white/[0.08] dark:text-slate-300 dark:ring-white/[0.10]"
                     }`}
                   >
                     {selectedGame.platform || "PC"} •{" "}
@@ -399,7 +399,7 @@ export const AchievementsView: React.FC = () => {
                         type="button"
                         disabled={fetchingRemote}
                         onClick={() => void handleResetStatus()}
-                        className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50"
+                        className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
                       >
                         Reset Status
                       </button>
@@ -408,14 +408,14 @@ export const AchievementsView: React.FC = () => {
                         type="button"
                         disabled={fetchingRemote}
                         onClick={() => void handleLoadAchievements(false)}
-                        className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50"
+                        className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
                       >
                         Mark as None
                       </button>
                     ))}
                 </div>
 
-                <h3 className="mt-2 truncate text-2xl font-extrabold tracking-[0.04em] uppercase text-[#262b36] drop-shadow-[0_1px_0_rgba(255,255,255,0.85)] md:text-[32px] leading-tight">
+                <h3 className="mt-2 truncate text-2xl font-extrabold tracking-[0.04em] uppercase text-[#262b36] drop-shadow-[0_1px_0_rgba(255,255,255,0.85)] md:text-[32px] leading-tight dark:text-[#f3f5f9] dark:drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
                   {selectedGame.title}
                 </h3>
 
@@ -423,13 +423,13 @@ export const AchievementsView: React.FC = () => {
                 <div className="mt-2 h-[2.5px] w-12 rounded-full bg-[#f06252] shadow-[0_2px_8px_rgba(240,98,82,0.45)]" />
 
                 {selectedGame.achievementFilePath && (
-                  <div className="mt-2 truncate font-mono text-[10px] text-slate-400">
+                  <div className="mt-2 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
                     Watching: {selectedGame.achievementFilePath}
                   </div>
                 )}
 
                 {loadingList ? (
-                  <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <Loader2 className="h-4 w-4 animate-spin text-[#eb5747]" />
                     <span>Loading achievements...</span>
                   </div>
@@ -439,7 +439,7 @@ export const AchievementsView: React.FC = () => {
                       type="button"
                       disabled={fetchingRemote}
                       onClick={() => void handleImportFromFile()}
-                      className="inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50"
+                      className="inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50 dark:bg-[#1e222c] dark:text-[#e6e9f2] dark:ring-white/[0.10] dark:hover:bg-[#262b38]"
                     >
                       <FileUp className="h-3.5 w-3.5 text-[#eb5747]" />
                       <span>Load File</span>
@@ -448,7 +448,7 @@ export const AchievementsView: React.FC = () => {
                       type="button"
                       disabled={fetchingRemote}
                       onClick={() => void handleLoadAchievements(true)}
-                      className="inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50"
+                      className="inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50 dark:bg-[#1e222c] dark:text-[#e6e9f2] dark:ring-white/[0.10] dark:hover:bg-[#262b38]"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 text-[#eb5747] ${
@@ -487,7 +487,7 @@ export const AchievementsView: React.FC = () => {
 
             {/* ---- Loaded achievement rows (floating cleanly below Hero) ----- */}
             {!loadingList && hasLoaded && (
-              <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl bg-white/65 shadow-[0_8px_30px_rgba(15,23,42,0.04)] backdrop-blur-md">
+              <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl bg-white/65 shadow-[0_8px_30px_rgba(15,23,42,0.04)] backdrop-blur-md dark:bg-[#161921]/78 dark:ring-1 dark:ring-white/[0.07] dark:shadow-[0_12px_34px_rgba(0,0,0,0.36)]">
                 <AchievementListPanel
                   achievements={achievements}
                   unlockedCount={unlockedCount}

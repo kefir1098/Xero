@@ -4,6 +4,7 @@ import {
   getGameTheme,
   resolveArtworkSrc,
 } from "@/lib/artwork";
+import { useLibraryStore } from "@/store/useLibraryStore";
 import type { GameRecord } from "@/types/models";
 
 interface BackdropLayerProps {
@@ -31,6 +32,8 @@ const DEFAULT_WASH =
  * fades smoothly instead of flashing.
  */
 export const BackdropLayer: React.FC<BackdropLayerProps> = ({ game }) => {
+  const isDark = useLibraryStore((s) => s.isDark);
+
   // Double-buffer: `activeSlot` points at the frame currently faded in.
   const [slots, setSlots] = useState<[BackdropVisual, BackdropVisual | null]>(() => [
     {
@@ -115,13 +118,14 @@ export const BackdropLayer: React.FC<BackdropLayerProps> = ({ game }) => {
   }, [game?.id, game?.bannerPath, game?.coverPath, game?.title, game?.platform]);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f6f7fa]">
-      {/* Base pearl-white gradient behind the colored wash. */}
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f6f7fa] dark:bg-[#111318]">
+      {/* Base surface gradient behind the colored wash. */}
       <div
         className="absolute inset-0"
         style={{
-          background:
-            "linear-gradient(180deg, #fbfcfd 0%, #f6f7fa 50%, #eff2f7 100%)",
+          background: isDark
+            ? "linear-gradient(180deg, #161922 0%, #111318 52%, #0c0e13 100%)"
+            : "linear-gradient(180deg, #fbfcfd 0%, #f6f7fa 50%, #eff2f7 100%)",
         }}
       />
 
@@ -139,13 +143,19 @@ export const BackdropLayer: React.FC<BackdropLayerProps> = ({ game }) => {
           >
             {/* Palette-derived radial gradient clouds. */}
             <div
-              className="absolute inset-0"
+              className={`absolute inset-0 transition-opacity duration-500 ${
+                isDark ? "opacity-55" : "opacity-100"
+              }`}
               style={{ background: item.washGradient }}
             />
 
             {/* Heavily blurred 16:9 banner for an atmospheric tint. */}
             {item.bannerUrl && (
-              <div className="absolute inset-x-[18%] top-[16%] h-[52%] overflow-hidden rounded-full opacity-[0.12] saturate-150 blur-[64px]">
+              <div
+                className={`absolute inset-x-[18%] top-[16%] h-[52%] overflow-hidden rounded-full saturate-150 blur-[64px] ${
+                  isDark ? "opacity-[0.16]" : "opacity-[0.12]"
+                }`}
+              >
                 <img
                   src={item.bannerUrl}
                   alt=""
@@ -158,12 +168,13 @@ export const BackdropLayer: React.FC<BackdropLayerProps> = ({ game }) => {
         );
       })}
 
-      {/* Vignette that fades the edges back into the pearl background. */}
+      {/* Vignette that fades the edges back into the console background. */}
       <div
         className="absolute inset-0"
         style={{
-          background:
-            "radial-gradient(ellipse 72% 64% at 50% 56%, rgba(247, 248, 250, 0.04) 0%, rgba(247, 248, 250, 0.65) 78%, rgba(247, 248, 250, 0.94) 100%)",
+          background: isDark
+            ? "radial-gradient(ellipse 74% 66% at 50% 56%, rgba(17, 19, 24, 0.08) 0%, rgba(17, 19, 24, 0.72) 78%, rgba(17, 19, 24, 0.96) 100%)"
+            : "radial-gradient(ellipse 72% 64% at 50% 56%, rgba(247, 248, 250, 0.04) 0%, rgba(247, 248, 250, 0.65) 78%, rgba(247, 248, 250, 0.94) 100%)",
         }}
       />
     </div>

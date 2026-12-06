@@ -40,12 +40,12 @@ export const LibrarySettingsModal: React.FC = () => {
         )}
       >
         {/* ---- Header --------------------------------------------------------- */}
-        <div className="flex items-center justify-between border-b border-slate-200/80 bg-white/75 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200/80 bg-white/75 px-6 py-4 dark:border-white/[0.08] dark:bg-[#191d25]/85">
           <div>
-            <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
+            <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
               Library, Folder Scanner & Emulator Manager
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Configure local watched directories, emulator presets, and custom collections.
             </p>
           </div>
@@ -55,7 +55,7 @@ export const LibrarySettingsModal: React.FC = () => {
               type="button"
               disabled={isScanning || scanFolders.length === 0}
               onClick={() => void runLibraryScan(null)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#f06252]/12 px-4 py-2 text-xs font-bold text-[#df4d3d] ring-1 ring-[#f06252]/30 transition hover:bg-[#f06252]/20 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#f06252]/12 px-4 py-2 text-xs font-bold text-[#df4d3d] ring-1 ring-[#f06252]/30 transition hover:bg-[#f06252]/20 disabled:opacity-40 dark:bg-[#f06252]/18 dark:text-[#ff7868] dark:ring-[#f06252]/40 dark:hover:bg-[#f06252]/26"
             >
               <FolderSync className={`h-3.5 w-3.5 ${isScanning ? "animate-spin" : ""}`} />
               <span>{isScanning ? "Scanning..." : "Scan All Folders"}</span>
@@ -73,7 +73,7 @@ export const LibrarySettingsModal: React.FC = () => {
 
         {/* ---- Body layout ---------------------------------------------------- */}
         <div className="flex flex-1 overflow-hidden">
-          <nav className="flex w-52 shrink-0 flex-col gap-1 border-r border-slate-200/80 bg-slate-100/60 p-3">
+          <nav className="flex w-52 shrink-0 flex-col gap-1 border-r border-slate-200/80 bg-slate-100/60 p-3 dark:border-white/[0.08] dark:bg-[#13161d]">
             {NAV_ITEMS.map((item) => {
               const active = settingsModal.tab === item.id;
               return (
@@ -83,8 +83,8 @@ export const LibrarySettingsModal: React.FC = () => {
                   onClick={() => setTab(item.id)}
                   className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
                     active
-                      ? "bg-white text-[#df4d3d] shadow-2xs ring-1 ring-slate-200/90"
-                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                      ? "bg-white text-[#df4d3d] shadow-2xs ring-1 ring-slate-200/90 dark:bg-[#1e232e] dark:text-[#ff7868] dark:ring-white/[0.10]"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                   }`}
                 >
                   {item.icon}

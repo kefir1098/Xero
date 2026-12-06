@@ -170,7 +170,9 @@ export const CoverCard: React.FC<CoverCardProps> = ({
           transform: `translate3d(${showDisc ? "10%" : "0%"}, 18px, -24px)`,
         }}
         className={`pointer-events-none absolute -bottom-3 inset-x-3 h-7 rounded-full blur-xl transition-all duration-500 ${
-          isFocused ? "bg-slate-900/32" : "bg-slate-900/18"
+          isFocused
+            ? "bg-slate-900/32 dark:bg-black/68"
+            : "bg-slate-900/18 dark:bg-black/48"
         }`}
       />
 

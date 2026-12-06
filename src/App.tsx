@@ -180,7 +180,7 @@ export const App: React.FC = () => {
       onClick={() => {
         if (contextMenu) closeContextMenu();
       }}
-      className={`relative flex h-screen w-screen flex-col overflow-hidden bg-[#f6f7f9] text-[#2b303a] ${
+      className={`relative flex h-screen w-screen flex-col overflow-hidden bg-[#f6f7f9] text-[#2b303a] dark:bg-[#111318] dark:text-[#e6e9ef] ${
         activeGameId ? "aurora-paused" : ""
       }`}
     >
@@ -195,7 +195,7 @@ export const App: React.FC = () => {
 
       {/* Helpful banner if opened in a regular browser instead of the native Tauri window */}
       {!nativeWindow && (
-        <div className="relative z-30 mx-auto mt-2 rounded-full border border-amber-300 bg-amber-50 px-4 py-1 text-xs font-semibold text-amber-800 shadow-xs">
+        <div className="relative z-30 mx-auto mt-2 rounded-full border border-amber-300 bg-amber-50 px-4 py-1 text-xs font-semibold text-amber-800 shadow-xs dark:border-amber-500/40 dark:bg-amber-500/12 dark:text-amber-300">
           Browser preview detected — launch the native desktop app via{" "}
           <code className="font-mono font-bold">npm run tauri dev</code> or{" "}
           <code className="font-mono font-bold">aurora-desk.exe</code>.

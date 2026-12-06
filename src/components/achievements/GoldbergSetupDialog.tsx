@@ -86,13 +86,13 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           )}
         </div>
 
-        <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900">
+        <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
           {mode === "enable"
             ? "Enable Automatic Achievement Tracking?"
             : "Restore the Original Steam API DLL?"}
         </h2>
 
-        <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
           {mode === "enable" ? (
             <>
               Xero will back up the original DLL and copy your own Goldberg DLL
@@ -111,7 +111,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
 
         {mode === "enable" ? (
           <div className="mt-4 space-y-2">
-            <label className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
+            <label className="text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
               Steam App ID (ASCII digits)
             </label>
             <input
@@ -121,10 +121,10 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
               disabled={busy}
               onChange={(event) => setAppId(event.target.value.replace(/[^\d]/g, ""))}
               placeholder="e.g. 480"
-              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 font-mono text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none"
+              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 font-mono text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100 dark:placeholder-slate-500"
             />
             {!validAppId && (
-              <p className="text-[11px] font-semibold text-rose-600">
+              <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                 Enter the numeric Steam App ID used by this game's Goldberg saves.
               </p>
             )}
@@ -132,21 +132,21 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
         ) : null}
 
         <div className="mt-4 space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>{mode === "enable" ? "DLL Backup" : "Backups to restore"}</span>
           </div>
-          <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-white/80 p-3">
+          <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
             {inspection.dlls.map((dll) => (
               <div key={dll.path} className="min-w-0">
-                <div className="truncate font-mono text-[10px] text-slate-500">
+                <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-300">
                   {mode === "enable" ? dll.path : dll.backupPath}
                 </div>
-                <div className="truncate font-mono text-[10px] text-slate-400">
+                <div className="truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
                   → {mode === "enable" ? dll.backupPath : dll.path}
                 </div>
                 {mode === "enable" && dll.backupExists && (
-                  <div className="mt-0.5 text-[10px] font-semibold text-amber-600">
+                  <div className="mt-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                     A backup already exists — Xero will refuse to overwrite it.
                   </div>
                 )}
@@ -157,18 +157,18 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
 
         {mode === "enable" ? (
           <div className="mt-4 space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
               <FolderOpen className="h-3.5 w-3.5 text-[#eb5747]" />
               <span>Source DLLs</span>
             </div>
-            <div className="space-y-1 rounded-2xl border border-slate-200 bg-white/80 p-3">
+            <div className="space-y-1 rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
               {inspection.dlls.map((dll) => (
                 <div key={dll.path} className="min-w-0">
-                  <div className="truncate font-mono text-[10px] text-slate-500">
+                  <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-300">
                     {dll.sourcePath || "No Goldberg folder selected"}
                   </div>
                   {!dll.sourceAvailable && (
-                    <div className="text-[10px] font-semibold text-rose-600">
+                    <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                       {dll.fileName} was not found in your Goldberg folder.
                     </div>
                   )}
@@ -178,9 +178,9 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           </div>
         ) : null}
 
-        <div className="mt-4 flex gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3.5">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <p className="text-[11px] leading-relaxed font-semibold text-amber-800">
+        <div className="mt-4 flex gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3.5 dark:border-amber-500/35 dark:bg-amber-500/10">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="text-[11px] leading-relaxed font-semibold text-amber-800 dark:text-amber-200">
             {ANTI_CHEAT_WARNING}
           </p>
         </div>
@@ -189,7 +189,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           <Button
             onClick={onCancel}
             disabled={busy}
-            className="px-5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900"
+            className="px-5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
           >
             Abbrechen
           </Button>

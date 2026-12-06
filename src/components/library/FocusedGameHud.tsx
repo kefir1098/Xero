@@ -46,7 +46,7 @@ export const FocusedGameHud: React.FC<FocusedGameHudProps> = ({
       {/* Centered Bold Uppercase Title */}
       <div className="flex items-center justify-center gap-2.5">
         <h1
-          className={`max-w-2xl truncate font-extrabold tracking-[0.04em] uppercase text-[#262b36] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)] ${
+          className={`max-w-2xl truncate font-extrabold tracking-[0.04em] uppercase text-[#262b36] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)] dark:text-[#f3f5f9] dark:drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] ${
             compact ? "text-xl" : "text-[28px] md:text-[34px] leading-tight"
           }`}
         >
@@ -61,19 +61,19 @@ export const FocusedGameHud: React.FC<FocusedGameHudProps> = ({
       {/* Extra top margin keeps the title anchored under the scrubber while
           pushing the badges + LAUNCH further down. */}
       <div
-        className={`flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold tracking-[0.12em] uppercase text-[#666f80] ${
+        className={`flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold tracking-[0.12em] uppercase text-[#666f80] dark:text-[#96a0b3] ${
           compact ? "mt-1.5" : "mt-5"
         }`}
       >
-        <span className="rounded-md bg-white/75 px-2 py-0.5 text-[#3c4352] shadow-2xs ring-1 ring-black/[0.06]">
+        <span className="rounded-md bg-white/75 px-2 py-0.5 text-[#3c4352] shadow-2xs ring-1 ring-black/[0.06] dark:bg-white/[0.08] dark:text-[#e2e6f0] dark:ring-white/[0.10]">
           {platformLabel}
         </span>
         <span>•</span>
         <span>{formatPlaytime(game.playtimeSeconds)}</span>
         {game.lastPlayed && !compact && (
           <>
-            <span className="text-slate-300">•</span>
-            <span className="font-semibold text-[#7b8496]">
+            <span className="text-slate-300 dark:text-slate-600">•</span>
+            <span className="font-semibold text-[#7b8496] dark:text-[#8690a4]">
               Last {formatLastPlayed(game.lastPlayed)}
             </span>
           </>

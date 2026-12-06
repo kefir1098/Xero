@@ -109,21 +109,14 @@ export const ControlBarHints: React.FC = () => {
           type="button"
           onClick={item.onClick}
           title={item.shortcutTip}
-          className="group flex items-center gap-2.5 text-sm font-medium text-[#3b414d] transition hover:text-black"
+          className="group flex items-center gap-2.5 text-sm font-medium text-[#3b414d] transition hover:text-black dark:text-[#c5ccd9] dark:hover:text-white"
         >
           <span
             className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white shadow-xs transition-transform group-hover:scale-105 ${item.circleClass}`}
           >
             {item.symbol}
           </span>
-          <span
-            style={{
-              textShadow:
-                "0 1px 2px rgba(255,255,255,0.9), 0 0 10px rgba(255,255,255,0.55)",
-            }}
-          >
-            {item.label}
-          </span>
+          <span className="xero-hint-label">{item.label}</span>
         </button>
       ))}
     </footer>

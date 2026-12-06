@@ -11,7 +11,14 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "@/App";
 import { AchievementToastOverlay } from "@/components/achievements/AchievementToastOverlay";
+import { initThemeBootSync } from "@/lib/theme";
+import { useLibraryStore } from "@/store/useLibraryStore";
 import "@/index.css";
+
+// Synchronously apply `.dark` before first paint and keep system/storage in sync.
+initThemeBootSync((isDark, mode) => {
+  useLibraryStore.getState().syncResolvedTheme(isDark, mode);
+});
 
 // Tauri opens the toast window with `?overlay=toast`; everything else is the app.
 const params = new URLSearchParams(window.location.search);

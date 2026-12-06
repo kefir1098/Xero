@@ -15,6 +15,7 @@ import type {
   ScanFolder,
   ScanReport,
   SortBy,
+  ThemeMode,
   UpsertEmulatorPayload,
   UpsertGamePayload,
   UpsertScanFolderPayload,
@@ -97,6 +98,8 @@ export interface LibraryStoreState {
   focusedIndex: number;
 
   // Preferences & Active Session
+  themeMode: ThemeMode;
+  isDark: boolean;
   minimizeOnLaunch: boolean;
   autoCoverPolicy: AutoCoverPolicy;
   bootIntroEnabled: boolean;
@@ -137,6 +140,9 @@ export interface LibraryStoreState {
   moveFocus: (delta: number) => void;
   focusGameById: (gameId: string) => void;
   setMinimizeOnLaunch: (val: boolean) => void;
+  setThemeMode: (mode: ThemeMode) => void;
+  toggleTheme: () => void;
+  syncResolvedTheme: (isDark: boolean, mode?: ThemeMode) => void;
   setAutoCoverPolicy: (policy: AutoCoverPolicy) => void;
   setBootIntroEnabled: (val: boolean) => void;
   setBootSoundEnabled: (val: boolean) => void;

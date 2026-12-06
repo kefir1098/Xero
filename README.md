@@ -1,184 +1,187 @@
-# Xero
+<div align="center">
 
-**Xero** is a standalone, offline-first Windows 10/11 desktop game and emulator dashboard inspired by the **Aurora dashboard for the Xbox 360**. It is built with **Tauri v2** (Rust + SQLite) and **React 19, TypeScript, Vite & Tailwind CSS v4**.
+# Ø XERO
+
+**A standalone, offline-first Windows game & emulator dashboard inspired by Aurora for Xbox 360.**
+
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows)](https://github.com)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![Rust](https://img.shields.io/badge/Rust-SQLite-DEA584?style=flat-square&logo=rust&logoColor=black)](https://www.rust-lang.org)
+
+[Features](#-features) • [Controls](#-controls) • [Achievements](#-achievement-tracking) • [Getting Started](#-getting-started) • [Architecture](#-project-architecture)
+
+<br />
 
 ![Xero 3D Coverflow](screenshots/coverflow.png)
 
-## Highlights
+</div>
 
-### Library & browsing
+---
 
-- **3D Cover Carousel & Clean Grid View** — Hardware-accelerated 3D Coverflow shelf with critically-damped spring scrolling, windowed DOM virtualization for 200+ game libraries, floor reflections, and a one-key toggle (`V` / `View` / `Share`) to a responsive 2D Grid View.
-- **Dynamic Crossfading Backdrop** — Full-bleed 16:9 artwork backdrop with radial vignette and procedural gradient fallback themes.
-- **Automatic Cover Finder** — Offline-first artwork lookup: sibling/folder art is used first, then remote providers (**Steam store, GOG, Libretro boxart, Wikipedia**). Choose a policy (`ask` / `always` / `never`), confirm batches in a permission modal, and watch live download progress. Artwork is validated (HTTPS host allowlist + image magic bytes) before it is stored.
+## ✨ Features
 
-### Input
+### Library & Visuals
+* **3D Coverflow & 2D Grid View** — Hardware-accelerated 3D shelf with spring scrolling, floor reflections, and DOM virtualization for 200+ games. Toggle instantly to a clean 2D grid with `V`.
+* **Dynamic Backdrops** — Full-bleed crossfading 16:9 artwork with radial vignettes and procedural gradient fallbacks.
+* **Offline-First Cover Finder** — Uses local folder artwork first, then falls back to **Steam, GOG, Libretro, and Wikipedia**. Supports configurable download policies (`ask` / `always` / `never`), batch confirmation, and strict HTTPS + magic-byte validation.
+* **Console Feel** — Animated XERO boot intro with a synthesized two-note hardware chime (both toggleable in settings).
 
-- **Unified Controller + Keyboard + Mouse & Native Drag-and-Drop**:
-  - **Xbox / PlayStation Controllers** — D-Pad & Left Stick with deadzone + repeat acceleration, `A`/`Cross` Launch, `B`/`Circle` Back, `X`/`Square` Favorite, `Y`/`Triangle` Quick Details Drawer, `LB`/`RB` Switch Category, `Start`/`Options` Library & Emulator Manager.
-  - **Keyboard** — Arrow keys / `WASD`, `Enter` Launch, `I` Details, `F` Favorite, `Q`/`E` Category Tabs, `/` or `Ctrl+F` Search, `V` Toggle View, `F11` / `Alt+Enter` Fullscreen.
-  - **Native File Drop** — Drop `.exe`, `.lnk`, `.bat`, or ROM/ISO files directly onto the window to open a pre-filled Add Game modal, or drop `.png`/`.jpg`/`.webp` images onto the Cover/Banner zones inside the Metadata Editor.
-
-### Games & emulators
-
-- **Offline SQLite + Managed Artwork Storage** — All metadata lives locally; artwork is copied into a managed assets folder.
-- **Emulator Manager & Automated Folder Scanner** — Pre-seeded presets for **RetroArch, Dolphin, PCSX2, RPCS3, PPSSPP, Xenia, and Cemu** with `{rom}` CLI argument templates, plus custom emulator creation. Multi-folder recursive scanning with clean filename title parsing and automatic duplicate skipping.
-- **Native Process Launching & Playtime Tracking** — Spawns games/emulators natively via Rust `std::process::Command`, suspends UI animations and optionally minimizes the dashboard while playing, and records `last_played` + `playtime_seconds` on exit.
+### Games & Emulators
+* **100% Local Storage** — All metadata lives in a local SQLite database with managed artwork storage. No cloud accounts required.
+* **Emulator Manager & Folder Scanner** — Pre-configured presets for **RetroArch, Dolphin, PCSX2, RPCS3, PPSSPP, Xenia, and Cemu** (`{rom}` CLI templates) plus custom emulators and recursive multi-folder scanning.
+* **Native Launching & Playtime** — Launches games directly via Rust `std::process::Command`, suspends UI animations (and optionally minimizes) while playing, and tracks `last_played` and total playtime.
+* **Native Drag-and-Drop** — Drop `.exe`, `.lnk`, `.bat`, or ROM/ISO files onto the window to add games, or drop `.png`/`.jpg`/`.webp` images onto cover/banner zones in the editor.
 
 ### Achievements
+* **Achievements Hub** — Per-game achievement browser with unlocked/locked filters, search, rarity stats, and manual toggle support for testing.
+* **Standalone Passive Watcher** — Powered by an independent Rust crate (`achievement-watcher/`) with zero Tauri, SQLite, or UI dependencies. Debounces file writes, captures a silent baseline, diffs unlocks, and caches Steam metadata offline.
+* **Floating Unlock Toasts** — Click-through, always-on-top corner popups that appear even while Xero is minimized.
 
-- **Achievements Hub** — Per-game achievement list with unlocked/locked filters, search, completion counters, and a vibrant cover hero. Load achievements from local emulator files or the Steam catalog, import from a file, and manually toggle unlocks for testing.
-- **Passive Achievement Watcher** — A standalone, dependency-free Rust crate (`achievement-watcher/`) monitors local achievement files, debounces writes, captures a silent baseline, diffs locked → unlocked transitions, enriches metadata via the Steam Web API with an offline JSON cache, and emits spaced events. Xero wires it in through `xero_achievement_bridge` — the watcher itself has no Tauri, SQLite, or UI dependencies.
-- **Floating Unlock Toasts** — A click-through, always-on-top corner window shows unlock popups even while the dashboard is minimized.
-- **Opt-in Bring-Your-Own-Goldberg** — See [Goldberg setup](#goldberg-setup-opt-in) below.
+---
 
-### Console experience
+## 🎮 Controls
 
-- **XERO Startup Intro** — A tactile animated mark plus a synthesized two-note hardware chime on launch, with toggles for the animation and sound and a **Replay Intro** button in settings.
-- **Console Settings** — Choose the watcher mode, cover policy, minimize-on-launch behavior, Goldberg source folder, and window/storage options.
+Xero supports seamless switching between **Xbox / PlayStation controllers**, **keyboard**, and **mouse**.
 
-## Data locations
+| Action | Xbox / PlayStation | Keyboard |
+| :--- | :--- | :--- |
+| **Navigate** | D-Pad / Left Stick | Arrow Keys / `WASD` |
+| **Launch Game** | `A` / `Cross` | `Enter` |
+| **Back / Close** | `B` / `Circle` | `Esc` |
+| **Toggle Favorite** | `X` / `Square` | `F` |
+| **Quick Details** | `Y` / `Triangle` | `I` |
+| **Switch Category** | `LB` / `RB` | `Q` / `E` |
+| **Toggle 3D / Grid** | `View` / `Share` | `V` |
+| **Search** | — | `/` or `Ctrl + F` |
+| **Settings & Manager** | `Start` / `Options` | — |
+| **Fullscreen** | — | `F11` or `Alt + Enter` |
 
-| What | Path |
-| --- | --- |
-| Library database | `%APPDATA%\AuroraDesk\library.db` |
-| Managed covers / banners | `%APPDATA%\AuroraDesk\assets\{covers,banners}\` |
-| Goldberg save (watched) | `%APPDATA%\Goldberg SteamEmu Saves\{app_id}\achievements.json` |
-| GSE save (watched) | `%APPDATA%\GSE Saves\{app_id}\achievements.json` |
-| Original DLL backups | `<game folder>\steam_api(64).dll.xero_backup` |
+---
 
-> The on-disk app-data folder is still named `AuroraDesk` for backward compatibility.
+## 🏆 Achievement Tracking
 
-Frontend preferences (view mode, boot intro/sound, cover policy, watcher mode, Goldberg folder) are persisted in `localStorage` under the `aurora.*` / `xero.*` keys.
+### Watcher Modes
+Configure how the background watcher runs in **Console Settings** or the **Achievements Hub**:
 
-## Achievement tracking
-
-### Watcher modes
-
-The Achievements Hub and Console Settings expose three modes, mapped onto the standalone watcher:
-
-| UI mode | Crate mode | Behavior |
-| --- | --- | --- |
-| `off` | `Manual` | Idle; files are only scanned on an explicit request. |
-| `running_only` *(default)* | `AutoWhilePlaying` | Watches registered targets only while a game session is active, then idles. |
+| UI Mode | Crate Mode | Behavior |
+| :--- | :--- | :--- |
+| `off` | `Manual` | Idle; scans files only on explicit request. |
+| `running_only` *(default)* | `AutoWhilePlaying` | Watches registered targets only during an active game session. |
 | `always` | `AlwaysOn` | Continuously monitors all registered targets. |
 
-The watcher captures a silent baseline when a file is first seen, then only emits *new* unlocks. Local parsers cover Goldberg JSON, RUNE/CODEX/SmartSteamEmu INI, CSV/TXT, and generic JSON/INI files.
+Local parsers support **Goldberg JSON**, **RUNE / CODEX / SmartSteamEmu INI**, **CSV/TXT**, and generic JSON/INI files.
 
-### Goldberg setup (opt-in)
+### Bring-Your-Own-Goldberg (Opt-In)
+Xero ships **no emulator or DLL files**. If you already have your own local Goldberg build, you can link it once:
 
-Xero ships **no emulator or DLL files**. If you already have your own Goldberg build locally, you can point Xero at it once:
+1. Go to **Settings → Console Settings → Bring Your Own Goldberg** and select the folder containing your `steam_api.dll` / `steam_api64.dll`.
+2. Select a PC game containing a Steam API DLL in the Achievements Hub and click **AUTO-TRACKING**.
+3. Confirm the opt-in dialog. Xero will automatically:
+   * Back up each original DLL to `<name>.xero_backup` *(existing backups are never overwritten)*,
+   * Copy the matching Goldberg DLL from your local folder,
+   * Write `steam_settings/steam_appid.txt`,
+   * Register the Goldberg/GSE save paths as active watcher targets.
 
-1. Open **Settings → Console Settings → Bring Your Own Goldberg** and select the folder containing your `steam_api.dll` and/or `steam_api64.dll`.
-2. In the Achievements Hub, select a PC game whose folder contains a Steam API DLL. An **AUTO-TRACKING** button appears.
-3. Confirm the opt-in dialog (App ID is prefilled from local Steam detection when possible). Xero then:
-   - backs up each original DLL to `<name>.xero_backup`,
-   - copies the matching Goldberg DLL from your folder,
-   - writes `steam_settings/steam_appid.txt` in the game root and next to each replaced DLL,
-   - registers the Goldberg/GSE save files as watcher targets immediately.
+Click **RESTORE ORIGINAL** at any time to remove copied DLLs, restore all `.xero_backup` files, and clean up Xero-created `steam_appid.txt` files.
 
-**RESTORE ORIGINAL** reverses the process: copied DLLs are removed, every `.xero_backup` is renamed back, and Xero-created `steam_appid.txt` files are cleaned up.
+> [!WARNING]
+> **Do not enable this for games with active anti-cheat** (e.g., Easy Anti-Cheat, BattlEye, VAC) or online multiplayer modes.
 
-Safety guarantees:
+---
 
-- Nothing is modified without explicit per-game confirmation.
-- An existing `*.xero_backup` is **never** overwritten.
-- UNC paths are rejected; App IDs must be ASCII digits.
-- Source DLLs must be local and outside the game folder.
-- Every swap is pre-flighted and rolled back on failure.
+## 🚀 Getting Started
 
-> ⚠️ **Warning:** Nicht bei Spielen mit aktivem Anti-Cheat (z. B. Easy Anti-Cheat, BattlEye, VAC) oder Online-Modi aktivieren.
->
-> Do not enable this for games with active anti-cheat (e.g. Easy Anti-Cheat, BattlEye, VAC) or online modes.
+### Prerequisites
+* **Windows 10 / 11**
+* **Rust** (`cargo` / `rustc` in `PATH`)
+* **Node.js 20+**
 
-## Project layout
-
-The code is organized by feature so each part has an obvious home. Frontend imports use the `@/` alias (mapped to `src/`), and Rust modules re-export their public API so call paths stay stable.
-
-```text
-xero/
-├─ src/                          Frontend (React + TypeScript)
-│  ├─ App.tsx                    App shell / orchestration
-│  ├─ main.tsx                   React entry point
-│  ├─ components/
-│  │  ├─ layout/                 Title bar, XERO logo, filter bar, backdrop, control hints
-│  │  ├─ library/                3D carousel, clean grid, cover cards, empty state, HUD
-│  │  ├─ details/                Quick details drawer
-│  │  ├─ editor/                 Add/Edit game modal, artwork dropzones, metadata fields
-│  │  ├─ settings/               Library manager modal + Watched Folders / Emulators /
-│  │  │                          Collections / Console Settings tabs
-│  │  ├─ achievements/           Achievements hub, list/status panels, Goldberg dialog,
-│  │  │                          auto-tracking button, unlock toast overlay
-│  │  ├─ overlays/               Context menu, drag overlay, session/cover-permission modals
-│  │  ├─ intro/                  XERO startup intro + synthesized chime
-│  │  ├─ feedback/               Toast pill
-│  │  └─ ui/                     Shared primitives (Button, Modal, TextInput, Checkbox,
-│  │                             Toggle, style tokens)
-│  ├─ hooks/                     Input manager (controller/keyboard/mouse)
-│  ├─ lib/
-│  │  ├─ tauri/                  Typed IPC wrappers (runtime, api, pickers, window, events)
-│  │  └─ artwork/                Palette, themes, URL formatting helpers
-│  ├─ store/                     Zustand store split into slices (library, cover, ui, derived)
-│  └─ types/                     Shared TypeScript models
-├─ src-tauri/                    Backend (Rust)
-│  ├─ src/
-│  │  ├─ lib.rs                  Tauri builder, state wiring, command registration
-│  │  ├─ main.rs                 Binary entry point
-│  │  ├─ commands.rs             Tauri IPC command handlers
-│  │  ├─ models.rs               Serde payloads shared with the frontend
-│  │  ├─ db/                     SQLite layer (schema, seeds, games, emulators, …)
-│  │  ├─ scanner.rs              Folder scanning + dropped-file inspection
-│  │  ├─ launcher.rs             Process launching + playtime tracking
-│  │  ├─ watcher.rs              Floating corner unlock-toast window
-│  │  ├─ xero_achievement_bridge.rs  Adapter between Xero and the watcher crate
-│  │  ├─ goldberg_setup.rs       Opt-in DLL backup / copy / restore + app-id files
-│  │  ├─ achievements/           Local/Steam achievement discovery & parsers
-│  │  ├─ cover_finder/           Artwork providers + validation/download helpers
-│  │  └─ assets.rs               Managed artwork storage
-│  └─ Cargo.toml
-├─ achievement-watcher/          Standalone passive watcher crate (no Tauri/SQLite deps)
-│  ├─ src/                       Loop, diffing, schema cache, queue, parsers, discovery
-│  └─ README.md
-└─ package.json
-```
-
-Feature components should import shared UI primitives from the `@/components/ui` barrel instead of repeating markup:
-
-```tsx
-import { Button, Modal, TextInput, Toggle } from "@/components/ui";
-```
-
-Primitives provide only the common visual base for their role; each caller appends sizing, layout, shadow, and disabled-state classes so component-specific styling stays local.
-
-## Development & production build
-
-Ensure Rust (`cargo` / `rustc` in `PATH`) and Node.js 20+ are available:
-
+### Development & Build
 ```powershell
 # Install frontend dependencies
 npm install
 
-# Launch the native desktop app in development mode
+# Run the native desktop app in development mode
 npm run tauri dev
 
-# Build standalone Windows .exe / .msi / NSIS installer
+# Build standalone Windows installer (.exe / .msi / NSIS)
 npm run tauri build
 ```
 
-The frontend can also be built on its own:
-
+Frontend-only checks:
 ```powershell
-npx tsc --noEmit   # type-check
-npm run build      # type-check + Vite production bundle
+npx tsc --noEmit   # TypeScript type-check
+npm run build      # Type-check + Vite production bundle
 ```
 
-## Testing
-
+### Running Tests
 The Rust backend and the standalone watcher crate each have their own test suite:
-
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path achievement-watcher/Cargo.toml
 ```
 
-The Goldberg setup module includes unit tests for DLL detection, missing-DLL aborts, backup/copy/app-id creation, repeated-call backup protection, subfolder app-id placement, and full restore.
+---
+
+## 📂 Data Locations
+
+| Data | Location |
+| :--- | :--- |
+| Library database | `%APPDATA%\AuroraDesk\library.db` |
+| Managed covers & banners | `%APPDATA%\AuroraDesk\assets\{covers,banners}\` |
+| Goldberg saves *(watched)* | `%APPDATA%\Goldberg SteamEmu Saves\{app_id}\achievements.json` |
+| GSE saves *(watched)* | `%APPDATA%\GSE Saves\{app_id}\achievements.json` |
+| Original DLL backups | `<game folder>\steam_api(64).dll.xero_backup` |
+
+> [!NOTE]
+> The app-data directory remains named `AuroraDesk` for backward compatibility. UI preferences are stored in `localStorage` under `aurora.*` / `xero.*` keys.
+
+---
+
+## 🧱 Project Architecture
+
+Xero is split into three clean layers: a **React 19 + TypeScript** frontend (`src/`), a **Tauri v2 Rust** backend (`src-tauri/`), and a completely decoupled **passive watcher crate** (`achievement-watcher/`).
+
+<details>
+<summary><strong>View full directory layout</strong></summary>
+
+```text
+xero/
+├─ src/                          Frontend (React + TypeScript)
+│  ├─ App.tsx                    App shell & orchestration
+│  ├─ components/
+│  │  ├─ achievements/           Hub, list/status panels, Goldberg dialog, unlock toasts
+│  │  ├─ details/                Quick details drawer
+│  │  ├─ editor/                 Add/Edit game modal, artwork dropzones
+│  │  ├─ feedback/               Toast pill
+│  │  ├─ intro/                  XERO startup intro & synthesized chime
+│  │  ├─ layout/                 Title bar, logo, filter bar, backdrop, control hints
+│  │  ├─ library/                3D carousel, 2D grid, cover cards, HUD
+│  │  ├─ overlays/               Context menu, drag overlay, modals
+│  │  ├─ settings/               Library manager & Console Settings tabs
+│  │  └─ ui/                     Shared UI primitives (@/components/ui)
+│  ├─ hooks/                     Unified controller/keyboard/mouse input manager
+│  ├─ lib/                       Typed Tauri IPC wrappers & artwork helpers
+│  ├─ store/                     Zustand slices (library, cover, ui, derived)
+│  └─ types/                     Shared TypeScript models
+├─ src-tauri/                    Backend (Rust)
+│  ├─ src/
+│  │  ├─ achievements/           Local/Steam achievement discovery & parsers
+│  │  ├─ cover_finder/           Artwork providers & validation/download helpers
+│  │  ├─ db/                     SQLite layer (schema, seeds, games, emulators)
+│  │  ├─ assets.rs               Managed artwork storage
+│  │  ├─ commands.rs             Tauri IPC command handlers
+│  │  ├─ goldberg_setup.rs       Opt-in DLL backup / copy / restore
+│  │  ├─ launcher.rs             Process launching & playtime tracking
+│  │  ├─ scanner.rs              Folder scanning & dropped-file inspection
+│  │  ├─ watcher.rs              Floating corner unlock-toast window
+│  │  └─ xero_achievement_bridge.rs  Adapter between Xero and achievement-watcher
+│  └─ Cargo.toml
+├─ achievement-watcher/          Standalone passive watcher crate (zero Tauri/SQLite deps)
+│  ├─ src/                       Loop, diffing, schema cache, queue, parsers, discovery
+│  └─ README.md
+└─ package.json
+```
+
+</details>

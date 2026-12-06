@@ -79,7 +79,7 @@ interface XeroWordmarkProps {
  */
 export const XeroWordmark: React.FC<XeroWordmarkProps> = ({
   className = "h-[19px] w-auto",
-  color = "#454a54",
+  color = "currentColor",
 }) => {
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const clipId = `xero-cap-clip-${rawId}`;
@@ -141,7 +141,7 @@ export const XeroLogo: React.FC<XeroLogoProps> = ({ className = "" }) => {
   return (
     <div className={`inline-flex items-center gap-3 select-none ${className}`}>
       <XeroMark className="h-[38px] w-[38px] shrink-0" />
-      <XeroWordmark className="h-[18.5px] w-auto shrink-0" />
+      <XeroWordmark className="h-[18.5px] w-auto shrink-0 text-[#454a54] dark:text-[#eceff5]" />
     </div>
   );
 };

@@ -120,12 +120,14 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
               <div className="mt-4 px-0.5 text-center">
                 <div
                   className={`truncate text-xs font-bold tracking-wide uppercase transition-colors ${
-                    isFocused ? "text-[#e65040]" : "text-[#2d323d] group-hover:text-black"
+                    isFocused
+                      ? "text-[#e65040] dark:text-[#ff6e5e]"
+                      : "text-[#2d323d] group-hover:text-black dark:text-[#e2e6ef] dark:group-hover:text-white"
                   }`}
                 >
                   {game.title}
                 </div>
-                <div className="truncate text-[10px] font-semibold tracking-wider uppercase text-[#767f8f]">
+                <div className="truncate text-[10px] font-semibold tracking-wider uppercase text-[#767f8f] dark:text-[#8892a4]">
                   {game.platform}
                 </div>
               </div>

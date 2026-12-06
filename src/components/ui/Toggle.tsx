@@ -32,7 +32,7 @@ export const Toggle: React.FC<ToggleProps> = ({
     title={title}
     className={cn(
       "h-6 w-11 shrink-0 rounded-full p-0.5 transition",
-      checked ? "bg-[#eb5747]" : "bg-slate-300",
+      checked ? "bg-[#eb5747]" : "bg-slate-300 dark:bg-white/18",
       className
     )}
   >

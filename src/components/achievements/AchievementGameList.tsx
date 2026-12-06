@@ -20,8 +20,8 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
   onSelect,
 }) => {
   return (
-    <aside className="flex min-h-0 w-full shrink-0 flex-col lg:w-[265px] lg:border-r lg:border-slate-900/[0.06] lg:pr-5 xl:w-[285px]">
-      <div className="px-2 pb-2.5 text-[11px] font-bold tracking-[0.14em] uppercase text-slate-400">
+    <aside className="flex min-h-0 w-full shrink-0 flex-col lg:w-[265px] lg:border-r lg:border-slate-900/[0.06] lg:pr-5 xl:w-[285px] dark:lg:border-white/[0.07]">
+      <div className="px-2 pb-2.5 text-[11px] font-bold tracking-[0.14em] uppercase text-slate-400 dark:text-slate-500">
         Library ({games.length})
       </div>
 
@@ -43,8 +43,8 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
               onClick={() => onSelect(game.id)}
               className={`group relative flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-all duration-150 ${
                 active
-                  ? "bg-white/92 shadow-[0_10px_26px_rgba(15,23,42,0.08)]"
-                  : "hover:bg-white/55"
+                  ? "bg-white/92 shadow-[0_10px_26px_rgba(15,23,42,0.08)] dark:bg-[#1c2029]/95 dark:ring-1 dark:ring-white/[0.08] dark:shadow-[0_12px_28px_rgba(0,0,0,0.42)]"
+                  : "hover:bg-white/55 dark:hover:bg-white/[0.05]"
               }`}
             >
               {/* Left coral focus bar */}
@@ -66,8 +66,8 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
                 <div
                   className={`truncate text-xs ${
                     active
-                      ? "font-extrabold text-slate-900"
-                      : "font-bold text-slate-700 group-hover:text-slate-900"
+                      ? "font-extrabold text-slate-900 dark:text-white"
+                      : "font-bold text-slate-700 group-hover:text-slate-900 dark:text-slate-300 dark:group-hover:text-white"
                   }`}
                 >
                   {game.title}
@@ -76,13 +76,13 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
                 {game.achievementStatus === "loaded" &&
                 game.achievementsTotal > 0 ? (
                   <div className="mt-1.5 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-600 dark:text-slate-400">
                       <span>
                         {game.achievementsUnlocked} / {game.achievementsTotal}
                       </span>
-                      <span className="text-[#df4d3d]">{pct}%</span>
+                      <span className="text-[#df4d3d] dark:text-[#ff7868]">{pct}%</span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/[0.10]">
                       <div
                         style={{ width: `${pct}%` }}
                         className="h-full rounded-full bg-gradient-to-r from-[#f67665] to-[#e95242]"
@@ -93,8 +93,8 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
                   <span
                     className={`mt-1 inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold ${
                       steam
-                        ? "bg-sky-500/10 text-sky-700"
-                        : "bg-slate-900/[0.05] text-slate-500"
+                        ? "bg-sky-500/10 text-sky-700 dark:bg-sky-500/18 dark:text-sky-300"
+                        : "bg-slate-900/[0.05] text-slate-500 dark:bg-white/[0.07] dark:text-slate-400"
                     }`}
                   >
                     {steam

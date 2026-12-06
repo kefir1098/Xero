@@ -69,13 +69,13 @@ export const CoverPermissionModal: React.FC = () => {
       {/* Live progress while covers are being searched/downloaded. */}
       {coverProgress.active && (
         <div className="pointer-events-none fixed top-12 left-1/2 z-50 -translate-x-1/2">
-          <div className="flex items-center gap-3 rounded-full border border-white bg-white/92 px-5 py-2 shadow-[0_14px_34px_rgba(15,23,42,0.12)] backdrop-blur-xl">
+          <div className="flex items-center gap-3 rounded-full border border-white bg-white/92 px-5 py-2 shadow-[0_14px_34px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#181b22]/95 dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
             <Loader2 className="h-4 w-4 animate-spin text-[#eb5747]" />
-            <span className="text-xs font-bold text-slate-800">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
               Finding cover ({coverProgress.current}/{coverProgress.total})
             </span>
             {coverProgress.currentTitle && (
-              <span className="max-w-[190px] truncate text-xs text-slate-500">
+              <span className="max-w-[190px] truncate text-xs text-slate-500 dark:text-slate-400">
                 • {coverProgress.currentTitle}
               </span>
             )}
@@ -106,13 +106,13 @@ export const CoverPermissionModal: React.FC = () => {
               <ImagePlus className="h-6 w-6" />
             </div>
 
-            <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900">
+            <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
               {count === 1
                 ? "Automatically Find Game Cover?"
                 : `Automatically Find Covers for ${count} Games?`}
             </h2>
 
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               {count === 1
                 ? "Confirm or type the exact game name below so Aurora Desk finds the right official box art & banner."
                 : "Review or edit the game names below before Aurora Desk searches for official box art covers."}
@@ -122,15 +122,15 @@ export const CoverPermissionModal: React.FC = () => {
             {count === 1 ? (
               <div className="mt-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
+                  <label className="text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
                     Game Name to Search
                   </label>
-                  <span className="max-w-[220px] truncate font-mono text-[10px] text-slate-400">
+                  <span className="max-w-[220px] truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
                     {coverPrompt.items[0].fileName}
                   </span>
                 </div>
                 <div className="relative flex items-center">
-                  <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
                   <input
                     ref={firstInputRef}
                     type="text"
@@ -143,15 +143,15 @@ export const CoverPermissionModal: React.FC = () => {
                       }))
                     }
                     placeholder="Enter exact game title (e.g. Hades, Elden Ring...)"
-                    className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100 dark:placeholder-slate-500"
                   />
                 </div>
               </div>
             ) : (
-              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/80 p-3">
+              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/80">
                 {coverPrompt.items.map((item, idx) => (
                   <div key={item.gameId} className="space-y-1">
-                    <div className="truncate font-mono text-[10px] text-slate-400">
+                    <div className="truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
                       {item.fileName}
                     </div>
                     <input
@@ -165,7 +165,7 @@ export const CoverPermissionModal: React.FC = () => {
                         }))
                       }
                       placeholder="Enter game name..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#f06252] focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#181b22] dark:text-slate-100 dark:placeholder-slate-500"
                     />
                   </div>
                 ))}
@@ -177,7 +177,7 @@ export const CoverPermissionModal: React.FC = () => {
               <Checkbox
                 checked={updateTitles}
                 onToggle={() => setUpdateTitles((v) => !v)}
-                className="mt-3.5 font-medium text-slate-700 hover:text-slate-900"
+                className="mt-3.5 font-medium text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
               >
                 Also update {count === 1 ? "game title" : "edited game titles"} in library
               </Checkbox>
@@ -188,7 +188,7 @@ export const CoverPermissionModal: React.FC = () => {
               <Checkbox
                 checked={rememberChoice}
                 onToggle={() => setRememberChoice((v) => !v)}
-                className="mt-2.5 font-medium text-slate-500 hover:text-slate-800"
+                className="mt-2.5 font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               >
                 Remember my choice for future games
               </Checkbox>
@@ -197,7 +197,7 @@ export const CoverPermissionModal: React.FC = () => {
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <Button
                 onClick={handleDecline}
-                className="px-5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900"
+                className="px-5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
               >
                 No Thanks
                 {lastInputDevice !== "keyboard" && (

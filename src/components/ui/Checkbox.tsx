@@ -40,7 +40,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
         "flex h-4 w-4 items-center justify-center rounded border transition",
         checked
           ? "border-[#eb5747] bg-[#eb5747] text-white"
-          : "border-slate-300 bg-white"
+          : "border-slate-300 bg-white dark:border-white/20 dark:bg-[#151820]"
       )}
     >
       {checked && <Check className="h-3 w-3 stroke-[2.5]" />}

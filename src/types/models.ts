@@ -227,6 +227,9 @@ export interface GoldbergRestoreResponse {
 /** Whether the cover finder asks, always runs, or stays offline. */
 export type AutoCoverPolicy = "ask" | "always" | "never";
 
+/** Console appearance mode (`system` follows Windows OS theme). */
+export type ThemeMode = "light" | "dark" | "system";
+
 /** Last used input device, drives Xbox/PlayStation/keyboard hints. */
 export type InputDeviceType = "keyboard" | "xbox" | "playstation";
 /** 3D cover shelf vs. clean responsive grid. */

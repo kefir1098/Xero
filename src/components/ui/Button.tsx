@@ -30,14 +30,14 @@ export const BUTTON_VARIANTS = {
   primary:
     "bg-gradient-to-b from-[#f57262] to-[#ea5545] text-xs font-bold tracking-wider uppercase text-white transition-[filter,opacity] hover:brightness-105",
   secondary:
-    "border border-slate-200 bg-white transition-colors hover:bg-slate-50",
+    "border border-slate-200 bg-white transition-colors hover:bg-slate-50 dark:border-white/[0.10] dark:bg-[#222732] dark:text-slate-200 dark:hover:bg-[#2a303d]",
   danger:
-    "bg-rose-50 p-2 text-rose-600 transition-colors hover:bg-rose-100",
+    "bg-rose-50 p-2 text-rose-600 transition-colors hover:bg-rose-100 dark:bg-rose-500/12 dark:text-rose-400 dark:hover:bg-rose-500/20",
   subtle:
-    "inline-flex items-center gap-1.5 bg-[#f06252]/12 px-3.5 py-1.5 text-xs font-bold text-[#df4d3d] transition-colors hover:bg-[#f06252]/20",
-  icon: "flex items-center justify-center text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900",
+    "inline-flex items-center gap-1.5 bg-[#f06252]/12 px-3.5 py-1.5 text-xs font-bold text-[#df4d3d] transition-colors hover:bg-[#f06252]/20 dark:bg-[#f06252]/16 dark:text-[#ff7a6b] dark:hover:bg-[#f06252]/24",
+  icon: "flex items-center justify-center text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-white",
   iconMuted:
-    "flex items-center justify-center text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-800",
+    "flex items-center justify-center text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-white/[0.08] dark:hover:text-slate-200",
 } as const;
 
 /**
