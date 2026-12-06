@@ -19,7 +19,7 @@
 
 ---
 
-## ✨ Features
+##  Features
 
 ### Library & Visuals
 * **3D Coverflow & 2D Grid View** — Hardware-accelerated 3D shelf with spring scrolling, floor reflections, and DOM virtualization for 200+ games. Toggle instantly to a clean 2D grid with `V`.
@@ -40,7 +40,7 @@
 
 ---
 
-## 🎮 Controls
+##  Controls
 
 Xero supports seamless switching between **Xbox / PlayStation controllers**, **keyboard**, and **mouse**.
 
@@ -59,7 +59,7 @@ Xero supports seamless switching between **Xbox / PlayStation controllers**, **k
 
 ---
 
-## 🏆 Achievement Tracking
+##  Achievement Tracking
 
 ### Watcher Modes
 Configure how the background watcher runs in **Console Settings** or the **Achievements Hub**:
@@ -90,7 +90,7 @@ Click **RESTORE ORIGINAL** at any time to remove copied DLLs, restore all `.xero
 
 ---
 
-## 🚀 Getting Started
+##  Getting Started
 
 ### Prerequisites
 * **Windows 10 / 11**
@@ -124,7 +124,7 @@ cargo test --manifest-path achievement-watcher/Cargo.toml
 
 ---
 
-## 📂 Data Locations
+##  Data Locations
 
 | Data | Location |
 | :--- | :--- |
@@ -139,7 +139,7 @@ cargo test --manifest-path achievement-watcher/Cargo.toml
 
 ---
 
-## 🧱 Project Architecture
+##  Project Architecture
 
 Xero is split into three clean layers: a **React 19 + TypeScript** frontend (`src/`), a **Tauri v2 Rust** backend (`src-tauri/`), and a completely decoupled **passive watcher crate** (`achievement-watcher/`).
 
