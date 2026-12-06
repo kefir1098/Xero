@@ -20,17 +20,21 @@ pub mod assets;
 pub mod commands;
 pub mod cover_finder;
 pub mod db;
+pub mod goldberg_setup;
 pub mod launcher;
 pub mod models;
 pub mod scanner;
 pub mod watcher;
+pub mod xero_achievement_bridge;
 
 use std::sync::{Arc, Mutex};
+
+use tauri::Manager;
 
 use assets::ensure_assets_dirs;
 use commands::AppState;
 use db::{init_database, resolve_aurora_data_dir};
-use watcher::spawn_achievement_watcher;
+use xero_achievement_bridge::XeroAchievementBridge;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -41,26 +45,23 @@ pub fn run() {
 
     let db_arc = Arc::new(Mutex::new(conn));
     let active_arc = Arc::new(Mutex::new(None));
-    let watcher_mode_arc = Arc::new(Mutex::new("running_only".to_string()));
-
-    let state = AppState {
-        db: Arc::clone(&db_arc),
-        app_data_dir,
-        active_game_id: Arc::clone(&active_arc),
-        watcher_mode: Arc::clone(&watcher_mode_arc),
-    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .manage(state)
         .setup(move |app| {
-            spawn_achievement_watcher(
+            let bridge = Arc::new(XeroAchievementBridge::new(
                 app.handle().clone(),
                 Arc::clone(&db_arc),
-                Arc::clone(&active_arc),
-                Arc::clone(&watcher_mode_arc),
-            );
+                &app_data_dir,
+            ));
+            let state = AppState {
+                db: Arc::clone(&db_arc),
+                app_data_dir: app_data_dir.clone(),
+                active_game_id: Arc::clone(&active_arc),
+                achievement_bridge: bridge,
+            };
+            app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -86,7 +87,11 @@ pub fn run() {
             commands::get_game_achievements,
             commands::load_game_achievements,
             commands::import_achievements_from_file,
+            commands::reset_game_achievement_status,
             commands::toggle_achievement,
+            commands::inspect_game_steam_api,
+            commands::enable_goldberg_setup,
+            commands::restore_original_steam_api,
             commands::get_watcher_status,
             commands::set_watcher_mode,
             commands::test_achievement_toast,

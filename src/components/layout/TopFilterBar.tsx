@@ -13,6 +13,7 @@ import {
 import { windowControls } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type { SortBy } from "@/types/models";
+import { XeroLogo } from "./XeroLogo";
 
 interface TopFilterBarProps {
   /** Shared with `useInputManager` so Ctrl+F / `/` can focus the search box. */
@@ -81,52 +82,14 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
 
   return (
     <header className="relative z-30 flex h-24 shrink-0 items-center justify-between px-8 pt-6 md:px-12">
-      {/* Left: coral X emblem + XERO wordmark (also a window drag region). */}
+      {/* Left: geometric X emblem + XERO wordmark (also a window drag region). */}
       <div
         onMouseDown={(e) => {
           if (e.button === 0) void windowControls.startDragging();
         }}
-        className="flex shrink-0 items-center gap-3.5 cursor-default"
+        className="flex shrink-0 items-center cursor-default"
       >
-        <svg
-          viewBox="0 0 40 40"
-          className="h-10 w-10 shrink-0 drop-shadow-[0_6px_14px_rgba(240,98,82,0.32)]"
-          fill="none"
-        >
-          {/* Rounded oval body of the XERO mark. */}
-          <ellipse
-            cx="20"
-            cy="20"
-            rx="8.2"
-            ry="13.2"
-            stroke="url(#xeroMarkGradTop)"
-            strokeWidth="4.2"
-          />
-          {/* Diagonal slash crossing the oval (gives the X / zero symbol). */}
-          <path
-            d="M10.4 34L29.6 6"
-            stroke="url(#xeroMarkGradTop)"
-            strokeWidth="4.2"
-            strokeLinecap="round"
-          />
-          <defs>
-            <linearGradient
-              id="xeroMarkGradTop"
-              x1="10"
-              y1="6"
-              x2="30"
-              y2="34"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop stopColor="#f67c68" />
-              <stop offset="1" stopColor="#e54b3b" />
-            </linearGradient>
-          </defs>
-        </svg>
-
-        <span className="text-[24px] font-bold tracking-[0.18em] uppercase text-[#1b2430]">
-          XERO
-        </span>
+        <XeroLogo />
       </div>
 
       {/* Center: category/platform/collection tabs (L1/R1 hints included). */}
@@ -144,7 +107,7 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative shrink-0 py-1.5 text-[13px] tracking-[0.09em] uppercase transition-colors ${
+              className={`relative shrink-0 rounded-lg px-2 py-1.5 text-[13px] tracking-[0.09em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f06252]/45 ${
                 active
                   ? "font-bold text-[#1f242e]"
                   : "font-medium text-[#68707e] hover:text-[#252a34]"
@@ -165,9 +128,10 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
         )}
       </nav>
 
-      {/* Right: frosted quick-tools capsule, settings, and live clock. */}
+      {/* Right: frosted quick-tools capsule (hidden on Achievements), settings, and live clock. */}
       <div className="flex shrink-0 items-center gap-3">
-        <div className="flex items-center gap-1 rounded-full border border-white/90 bg-white/68 px-2 py-1 shadow-[0_6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md">
+        {activeTabId !== "achievements" && (
+          <div className="flex items-center gap-1 rounded-full border border-white/90 bg-white/68 px-2 py-1 shadow-[0_6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md">
           {/* Expandable Instant Search */}
           <div
             className={`relative flex items-center transition-all duration-200 ${
@@ -284,7 +248,8 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
               }`}
             />
           </button>
-        </div>
+          </div>
+        )}
 
         {/* Gamepad / Console Settings Icon */}
         <button

@@ -186,6 +186,44 @@ export interface WatcherStatus {
   watchedCount: number;
 }
 
+/** One `steam_api(64).dll` found inside a game folder. */
+export interface SteamApiDllInfo {
+  path: string;
+  fileName: string;
+  backupPath: string;
+  backupExists: boolean;
+  sourcePath: string;
+  sourceAvailable: boolean;
+}
+
+/** Read-only Goldberg/source inspection for the selected game. */
+export interface SteamApiInspection {
+  gameDir: string;
+  dlls: SteamApiDllInfo[];
+  isActive: boolean;
+  sourceDir: string;
+  sourceApi32: boolean;
+  sourceApi64: boolean;
+  appId: string;
+}
+
+/** Result of enabling the opt-in Goldberg setup. */
+export interface GoldbergSetupResponse {
+  game: GameRecord;
+  appId: string;
+  achievementFilePath: string;
+  backupPaths: string[];
+  copiedPaths: string[];
+  watchPaths: string[];
+}
+
+/** Result of restoring the original `steam_api(64).dll` files. */
+export interface GoldbergRestoreResponse {
+  game: GameRecord;
+  restoredPaths: string[];
+  removedAppIdFile: boolean;
+}
+
 /** Whether the cover finder asks, always runs, or stays offline. */
 export type AutoCoverPolicy = "ask" | "always" | "never";
 

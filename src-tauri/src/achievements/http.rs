@@ -9,7 +9,7 @@ const USER_AGENT: &str = "AuroraDesk/1.0 (Windows Desktop Game Dashboard)";
 
 /// Builds a `ureq` agent with native Windows TLS, manual redirects, sensible
 /// timeouts, and the Aurora Desk user agent.
-pub(super) fn build_http_agent() -> Result<ureq::Agent, String> {
+pub(crate) fn build_http_agent() -> Result<ureq::Agent, String> {
     let tls = native_tls::TlsConnector::new()
         .map_err(|e| format!("Failed to initialize native Windows TLS: {e}"))?;
     Ok(ureq::AgentBuilder::new()

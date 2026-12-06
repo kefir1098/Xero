@@ -31,6 +31,12 @@ export const savedBootSound: boolean =
     ? localStorage.getItem("xero.bootSoundEnabled") !== "false"
     : true;
 
+/** Optional local folder containing the user's own Goldberg `steam_api(64).dll`. */
+export const savedGoldbergSourceDir: string =
+  typeof localStorage !== "undefined"
+    ? localStorage.getItem("xero.goldbergSourceDir") ?? ""
+    : "";
+
 /**
  * Shared guard so the "missing covers" prompt only fires once per app launch,
  * whether the first trigger is `markBootCompleted` or `bootstrap`.

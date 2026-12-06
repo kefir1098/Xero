@@ -13,31 +13,32 @@
 //! - Achievements
 //! - Watcher status & toast testing
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 use tauri::{AppHandle, State};
 
-use crate::achievements::{fetch_achievements_for_game, load_achievements_from_file};
+use crate::achievements::{detect_local_steam_app_id, load_achievements_from_file};
 use crate::assets::{import_artwork_file, read_managed_artwork_data_url, strip_verbatim_prefix};
 use crate::cover_finder::find_and_store_game_artwork;
 use crate::db;
+use crate::goldberg_setup;
 use crate::launcher::{launch_and_monitor_game, reveal_in_explorer};
 use crate::models::{
-    AchievementItem, AchievementUnlockNotice, ArtworkPreviewResult, Category, CoverLookupResult,
-    DashboardBootstrap, DroppedFileInspection, EmulatorProfile, GameAchievementsResponse,
-    GameRecord, ScanFolder, ScanReport, UpsertEmulatorPayload, UpsertGamePayload,
-    UpsertScanFolderPayload, WatcherStatus,
+    AchievementItem, ArtworkPreviewResult, Category, CoverLookupResult, DashboardBootstrap,
+    DroppedFileInspection, EmulatorProfile, GameAchievementsResponse, GameRecord,
+    GoldbergRestoreResponse, GoldbergSetupResponse, ScanFolder, ScanReport, SteamApiInspection,
+    UpsertEmulatorPayload, UpsertGamePayload, UpsertScanFolderPayload, WatcherStatus,
 };
 use crate::scanner::{inspect_dropped_file as inspect_file_impl, scan_registered_folders};
-use crate::watcher::{compute_watcher_status, show_achievement_toast};
+use crate::xero_achievement_bridge::XeroAchievementBridge;
 
 pub struct AppState {
     pub db: Arc<Mutex<Connection>>,
     pub app_data_dir: PathBuf,
     pub active_game_id: Arc<Mutex<Option<String>>>,
-    pub watcher_mode: Arc<Mutex<String>>,
+    pub achievement_bridge: Arc<XeroAchievementBridge>,
 }
 
 // ---------------------------------------------------------------------------
@@ -247,6 +248,7 @@ pub fn launch_game(
         app,
         Arc::clone(&state.db),
         Arc::clone(&state.active_game_id),
+        Arc::clone(&state.achievement_bridge),
         game_id,
         minimize_window,
     )
@@ -398,30 +400,10 @@ pub async fn load_game_achievements(
     game_id: String,
     allow_title_lookup: bool,
 ) -> Result<GameAchievementsResponse, String> {
-    let db = Arc::clone(&state.db);
+    let bridge = Arc::clone(&state.achievement_bridge);
 
     tauri::async_runtime::spawn_blocking(move || {
-        let target_game = {
-            let conn = db
-                .lock()
-                .map_err(|_| "Database lock poisoned".to_string())?;
-            db::get_game_by_id(&conn, &game_id)?
-        };
-
-        let bundle = fetch_achievements_for_game(
-            &target_game.title,
-            &target_game.platform,
-            target_game.emulator_id.as_deref(),
-            &target_game.executable_path,
-            &target_game.achievement_file_path,
-            allow_title_lookup,
-        )?;
-
-        let conn = db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        let (game, achievements) = db::store_loaded_achievements(&conn, &game_id, &bundle)?;
-        Ok(GameAchievementsResponse { game, achievements })
+        bridge.load_game_achievements(&game_id, allow_title_lookup)
     })
     .await
     .map_err(|e| format!("Load achievements task failed: {e}"))?
@@ -434,16 +416,196 @@ pub async fn import_achievements_from_file(
     file_path: String,
 ) -> Result<GameAchievementsResponse, String> {
     let db = Arc::clone(&state.db);
+    let bridge = Arc::clone(&state.achievement_bridge);
     tauri::async_runtime::spawn_blocking(move || {
         let bundle = load_achievements_from_file(&file_path)?;
         let conn = db
             .lock()
             .map_err(|_| "Database lock poisoned".to_string())?;
         let (game, achievements) = db::store_loaded_achievements(&conn, &game_id, &bundle)?;
+        bridge.register_game(&game);
         Ok(GameAchievementsResponse { game, achievements })
     })
     .await
     .map_err(|e| format!("Import achievements from file failed: {e}"))?
+}
+
+#[tauri::command]
+pub fn reset_game_achievement_status(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<GameRecord, String> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+    db::reset_achievement_status(&conn, &game_id)
+}
+
+// ---------------------------------------------------------------------------
+// Opt-in Goldberg setup (Bring-Your-Own-DLLs)
+// ---------------------------------------------------------------------------
+
+/// Derives the game folder from the persisted record. Commands resolve paths
+/// server-side so the IPC surface never exposes an arbitrary write target.
+fn resolve_game_dir(game: &GameRecord) -> Result<PathBuf, String> {
+    let working = game.working_dir.trim();
+    if !working.is_empty() {
+        return Ok(PathBuf::from(working));
+    }
+
+    let executable = game.executable_path.trim();
+    if executable.is_empty() {
+        return Err("This game has no executable path. Edit it and set one first.".to_string());
+    }
+
+    Path::new(executable)
+        .parent()
+        .map(Path::to_path_buf)
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .ok_or_else(|| "Could not determine the game folder.".to_string())
+}
+
+fn inspected_app_id(executable_path: &str) -> String {
+    detect_local_steam_app_id(executable_path)
+        .map(|(id, _)| id)
+        .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()))
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn inspect_game_steam_api(
+    state: State<'_, AppState>,
+    game_id: String,
+    goldberg_source_dir: Option<String>,
+) -> Result<SteamApiInspection, String> {
+    let game = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        db::get_game_by_id(&conn, &game_id)?
+    };
+
+    let game_dir = resolve_game_dir(&game)?;
+    let source_dir = goldberg_source_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+
+    let mut inspection =
+        goldberg_setup::inspect_game_steam_api(&game_dir, source_dir.as_deref())?;
+    inspection.app_id = inspected_app_id(&game.executable_path);
+    Ok(inspection)
+}
+
+#[tauri::command]
+pub fn enable_goldberg_setup(
+    state: State<'_, AppState>,
+    game_id: String,
+    app_id: String,
+    goldberg_source_dir: String,
+) -> Result<GoldbergSetupResponse, String> {
+    let game = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        db::get_game_by_id(&conn, &game_id)?
+    };
+
+    let source = goldberg_source_dir.trim();
+    if source.is_empty() {
+        return Err("Select a local Goldberg DLL folder in Settings first.".to_string());
+    }
+
+    let game_dir = resolve_game_dir(&game)?;
+    let outcome = goldberg_setup::enable_goldberg_setup(&game_dir, &app_id, Path::new(source))?;
+    let app_id_num = outcome
+        .app_id
+        .parse::<u32>()
+        .map_err(|_| "Invalid Steam App ID.".to_string())?;
+
+    let updated = if outcome.achievement_path.as_os_str().is_empty() {
+        game
+    } else {
+        let path = strip_verbatim_prefix(&outcome.achievement_path);
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        db::set_game_achievement_file_path(&conn, &game_id, &path)?
+    };
+
+    state
+        .achievement_bridge
+        .register_goldberg_sources(&updated, app_id_num, &outcome.watch_paths);
+
+    Ok(GoldbergSetupResponse {
+        game: updated,
+        app_id: outcome.app_id,
+        achievement_file_path: strip_verbatim_prefix(&outcome.achievement_path),
+        backup_paths: outcome
+            .backup_paths
+            .iter()
+            .map(|path| strip_verbatim_prefix(path))
+            .collect(),
+        copied_paths: outcome
+            .copied_paths
+            .iter()
+            .map(|path| strip_verbatim_prefix(path))
+            .collect(),
+        watch_paths: outcome
+            .watch_paths
+            .iter()
+            .map(|path| strip_verbatim_prefix(path))
+            .collect(),
+    })
+}
+
+#[tauri::command]
+pub fn restore_original_steam_api(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<GoldbergRestoreResponse, String> {
+    let game = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        db::get_game_by_id(&conn, &game_id)?
+    };
+
+    let game_dir = resolve_game_dir(&game)?;
+    let outcome = goldberg_setup::restore_original_steam_api(&game_dir)?;
+
+    let old_app_id = goldberg_setup::app_id_from_save_path(&game.achievement_file_path)
+        .and_then(|id| id.parse::<u32>().ok());
+
+    let updated = if goldberg_setup::is_goldberg_save_path(&game.achievement_file_path) {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        db::set_game_achievement_file_path(&conn, &game_id, "")?
+    } else {
+        game
+    };
+
+    state
+        .achievement_bridge
+        .unregister_goldberg_sources(&game_id, old_app_id);
+
+    Ok(GoldbergRestoreResponse {
+        game: updated,
+        restored_paths: outcome
+            .restored_paths
+            .iter()
+            .map(|path| strip_verbatim_prefix(path))
+            .collect(),
+        removed_app_id_file: outcome.removed_app_id_file,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -452,34 +614,17 @@ pub async fn import_achievements_from_file(
 
 #[tauri::command]
 pub fn get_watcher_status(state: State<'_, AppState>) -> WatcherStatus {
-    compute_watcher_status(&state.db, &state.active_game_id, &state.watcher_mode)
+    state.achievement_bridge.status()
 }
 
 #[tauri::command]
 pub fn set_watcher_mode(state: State<'_, AppState>, mode: String) -> WatcherStatus {
-    let normalized = match mode.as_str() {
-        "always" => "always",
-        "off" => "off",
-        _ => "running_only",
-    };
-    if let Ok(mut guard) = state.watcher_mode.lock() {
-        *guard = normalized.to_string();
-    }
-    compute_watcher_status(&state.db, &state.active_game_id, &state.watcher_mode)
+    state.achievement_bridge.set_mode_str(&mode)
 }
 
 #[tauri::command]
-pub fn test_achievement_toast(app: AppHandle, game_title: Option<String>) {
-    let notice = AchievementUnlockNotice {
-        game_id: String::new(),
-        game_title: game_title.unwrap_or_else(|| "XERO Dashboard".to_string()),
-        achievement_title: "Achievement Watcher Active".to_string(),
-        description: "Live achievement unlock popups & chime are ready!".to_string(),
-        icon_url: String::new(),
-        unlocked_count: 1,
-        total_count: 1,
-    };
-    show_achievement_toast(&app, &notice);
+pub fn test_achievement_toast(state: State<'_, AppState>, game_title: Option<String>) {
+    state.achievement_bridge.trigger_test_unlock(game_title);
 }
 
 #[tauri::command]

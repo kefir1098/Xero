@@ -12,6 +12,7 @@ name = "aurora_desk_lib"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+achievement-watcher = { path = "../achievement-watcher" }
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"

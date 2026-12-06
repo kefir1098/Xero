@@ -23,6 +23,9 @@ interface ControlHint {
  * so they stay readable over the colorful ambient wash.
  */
 export const ControlBarHints: React.FC = () => {
+  const activeTabId = useLibraryStore((s) => s.activeTabId);
+  const setActiveTab = useLibraryStore((s) => s.setActiveTab);
+  const openSettingsModal = useLibraryStore((s) => s.openSettingsModal);
   const lastInputDevice = useLibraryStore((s) => s.lastInputDevice);
   const toggleDetailsDrawer = useLibraryStore((s) => s.toggleDetailsDrawer);
   const getFocusedGame = useLibraryStore((s) => s.getFocusedGame);
@@ -43,36 +46,60 @@ export const ControlBarHints: React.FC = () => {
   };
 
   // Xbox A/B/X/Y vs PlayStation ✕/○/□/△ colors.
-  const hints: ControlHint[] = [
-    {
-      symbol: isPS ? "✕" : "A",
-      circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
-      label: "Launch",
-      shortcutTip: "Enter / A",
-      onClick: () => focused && void triggerLaunchWithEffect(focused.id),
-    },
-    {
-      symbol: isPS ? "○" : "B",
-      circleClass: "bg-[#b33d36]",
-      label: "Back",
-      shortcutTip: "Esc / B",
-      onClick: handleBack,
-    },
-    {
-      symbol: isPS ? "□" : "X",
-      circleClass: isPS ? "bg-[#b04b8a]" : "bg-[#2b74a8]",
-      label: "Favorite",
-      shortcutTip: "F / X",
-      onClick: () => focused && void toggleFavorite(focused.id),
-    },
-    {
-      symbol: isPS ? "△" : "Y",
-      circleClass: isPS ? "bg-[#3c9a78]" : "bg-[#9d8c32]",
-      label: "Details",
-      shortcutTip: "I / Y",
-      onClick: toggleDetailsDrawer,
-    },
-  ];
+  const hints: ControlHint[] =
+    activeTabId === "achievements"
+      ? [
+          {
+            symbol: isPS ? "✕" : "A",
+            circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+            label: "Select",
+            shortcutTip: "Select / Confirm (Enter / A)",
+          },
+          {
+            symbol: isPS ? "○" : "B",
+            circleClass: "bg-[#b33d36]",
+            label: "Back",
+            shortcutTip: "Return to Shelf (Esc / B)",
+            onClick: () => setActiveTab("all"),
+          },
+          {
+            symbol: isPS ? "△" : "Y",
+            circleClass: isPS ? "bg-[#3c9a78]" : "bg-[#9d8c32]",
+            label: "Settings",
+            shortcutTip: "Console & Watcher Settings",
+            onClick: () => openSettingsModal("preferences"),
+          },
+        ]
+      : [
+          {
+            symbol: isPS ? "✕" : "A",
+            circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+            label: "Launch",
+            shortcutTip: "Enter / A",
+            onClick: () => focused && void triggerLaunchWithEffect(focused.id),
+          },
+          {
+            symbol: isPS ? "○" : "B",
+            circleClass: "bg-[#b33d36]",
+            label: "Back",
+            shortcutTip: "Esc / B",
+            onClick: handleBack,
+          },
+          {
+            symbol: isPS ? "□" : "X",
+            circleClass: isPS ? "bg-[#b04b8a]" : "bg-[#2b74a8]",
+            label: "Favorite",
+            shortcutTip: "F / X",
+            onClick: () => focused && void toggleFavorite(focused.id),
+          },
+          {
+            symbol: isPS ? "△" : "Y",
+            circleClass: isPS ? "bg-[#3c9a78]" : "bg-[#9d8c32]",
+            label: "Details",
+            shortcutTip: "I / Y",
+            onClick: toggleDetailsDrawer,
+          },
+        ];
 
   return (
     <footer className="relative z-30 flex shrink-0 items-center justify-center gap-8 pb-5 pt-1 md:gap-10">

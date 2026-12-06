@@ -1,25 +1,17 @@
-//! Background achievement watcher and the floating unlock toast.
+//! Floating corner unlock toast window for Xero.
 //!
-//! The watcher polls achievement files every couple of seconds, diffs unlock
-//! state against SQLite, and emits `achievement-unlocked` events to the main
-//! window plus a click-through `achievement-toast` window.
+//! File watching, diffing, schema caching, and queuing now live in the
+//! standalone `achievement-watcher` crate wired via `xero_achievement_bridge`.
 
-use std::collections::HashMap;
-use std::fs;
-use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
-use rusqlite::Connection;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, WebviewUrl,
     WebviewWindowBuilder,
 };
 
-use crate::achievements::{discover_local_achievement_file, parse_watched_file_unlocks};
-use crate::db;
-use crate::models::{AchievementUnlockNotice, GameRecord, WatcherStatus};
+use crate::models::AchievementUnlockNotice;
 
 static TOAST_HIDE_TOKEN: AtomicU64 = AtomicU64::new(0);
 
@@ -93,156 +85,6 @@ pub fn show_achievement_toast(app: &AppHandle, notice: &AchievementUnlockNotice)
         std::thread::sleep(Duration::from_millis(4800));
         if TOAST_HIDE_TOKEN.load(Ordering::SeqCst) == token {
             let _ = hide_win.hide();
-        }
-    });
-}
-
-pub fn compute_watcher_status(
-    db: &Arc<Mutex<Connection>>,
-    active_game_id: &Arc<Mutex<Option<String>>>,
-    watcher_mode: &Arc<Mutex<String>>,
-) -> WatcherStatus {
-    let mode = watcher_mode
-        .lock()
-        .map(|g| g.clone())
-        .unwrap_or_else(|_| "running_only".to_string());
-
-    let running_id = active_game_id.lock().ok().and_then(|g| g.clone());
-
-    let watched_count = if let Ok(conn) = db.lock() {
-        db::list_games(&conn)
-            .map(|games| {
-                games
-                    .iter()
-                    .filter(|g| !g.achievement_file_path.trim().is_empty())
-                    .count()
-            })
-            .unwrap_or(0)
-    } else {
-        0
-    };
-
-    let active = match mode.as_str() {
-        "always" => true,
-        "running_only" => running_id.is_some(),
-        _ => false,
-    };
-
-    WatcherStatus {
-        mode,
-        active,
-        watched_count,
-    }
-}
-
-pub fn spawn_achievement_watcher(
-    app: AppHandle,
-    db: Arc<Mutex<Connection>>,
-    active_game_id: Arc<Mutex<Option<String>>>,
-    watcher_mode: Arc<Mutex<String>>,
-) {
-    std::thread::spawn(move || {
-        let mut last_mtimes: HashMap<String, SystemTime> = HashMap::new();
-
-        loop {
-            std::thread::sleep(Duration::from_secs(2));
-
-            let mode = watcher_mode
-                .lock()
-                .map(|g| g.clone())
-                .unwrap_or_else(|_| "running_only".to_string());
-
-            if mode == "off" {
-                continue;
-            }
-
-            let running_id = active_game_id.lock().ok().and_then(|g| g.clone());
-            if mode == "running_only" && running_id.is_none() {
-                continue;
-            }
-
-            let candidates: Vec<GameRecord> = {
-                let Ok(conn) = db.lock() else {
-                    continue;
-                };
-                if mode == "running_only" {
-                    match running_id.as_deref().and_then(|id| db::get_game_by_id(&conn, id).ok()) {
-                        Some(g) => vec![g],
-                        None => Vec::new(),
-                    }
-                } else {
-                    db::list_games(&conn)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|g| {
-                            !g.achievement_file_path.trim().is_empty()
-                                || Some(g.id.as_str()) == running_id.as_deref()
-                        })
-                        .collect()
-                }
-            };
-
-            for mut game in candidates {
-                // Auto-discover offline achievement file if the game just launched and doesn't have one mapped yet
-                if game.achievement_file_path.trim().is_empty() {
-                    if let Some(discovered) = discover_local_achievement_file(&game.executable_path)
-                    {
-                        let path_str = discovered.to_string_lossy().to_string();
-                        if let Ok(conn) = db.lock() {
-                            if let Ok(updated) =
-                                db::set_game_achievement_file_path(&conn, &game.id, &path_str)
-                            {
-                                game = updated;
-                            }
-                        }
-                    }
-                }
-
-                let watch_path = game.achievement_file_path.trim();
-                if watch_path.is_empty() {
-                    continue;
-                }
-
-                let Ok(meta) = fs::metadata(Path::new(watch_path)) else {
-                    continue;
-                };
-                let Ok(modified) = meta.modified() else {
-                    continue;
-                };
-
-                let prev_mtime = last_mtimes.get(&game.id).copied();
-                if prev_mtime == Some(modified) {
-                    continue;
-                }
-                last_mtimes.insert(game.id.clone(), modified);
-
-                // Avoid re-popping already-known achievements on initial watcher startup
-                // unless the game already had its achievements loaded and file changed since last check
-                let Ok(parsed) = parse_watched_file_unlocks(watch_path) else {
-                    continue;
-                };
-                if parsed.is_empty() {
-                    continue;
-                }
-
-                let notices = {
-                    let Ok(conn) = db.lock() else {
-                        continue;
-                    };
-                    match db::sync_watched_unlocks(&conn, &game.id, &parsed) {
-                        Ok((_updated, n)) => n,
-                        Err(_) => Vec::new(),
-                    }
-                };
-
-                // Only trigger corner popups on live changes after baseline, or when game is actively running
-                if prev_mtime.is_some() || Some(game.id.as_str()) == running_id.as_deref() {
-                    for notice in notices.into_iter().take(3) {
-                        show_achievement_toast(&app, &notice);
-                        std::thread::sleep(Duration::from_millis(650));
-                    }
-                }
-            }
         }
     });
 }

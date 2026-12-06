@@ -4,6 +4,7 @@ import {
   savedBootIntro,
   savedBootSound,
   savedCoverPolicy,
+  savedGoldbergSourceDir,
   savedMinimize,
   savedViewMode,
 } from "@/store/helpers";
@@ -25,6 +26,7 @@ export type UiSlice = Pick<
   | "autoCoverPolicy"
   | "bootIntroEnabled"
   | "bootSoundEnabled"
+  | "goldbergSourceDir"
   | "bootCompleted"
   | "launchingGameId"
   | "activeGameId"
@@ -52,6 +54,7 @@ export type UiSlice = Pick<
   | "setAutoCoverPolicy"
   | "setBootIntroEnabled"
   | "setBootSoundEnabled"
+  | "setGoldbergSourceDir"
   | "markBootCompleted"
   | "replayBootIntro"
   | "setLastInputDevice"
@@ -80,6 +83,7 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
   autoCoverPolicy: savedCoverPolicy,
   bootIntroEnabled: savedBootIntro,
   bootSoundEnabled: savedBootSound,
+  goldbergSourceDir: savedGoldbergSourceDir,
   bootCompleted: !savedBootIntro,
   launchingGameId: null,
   activeGameId: null,
@@ -187,6 +191,12 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
   setBootSoundEnabled: (val) => {
     localStorage.setItem("xero.bootSoundEnabled", String(val));
     set({ bootSoundEnabled: val });
+  },
+
+  setGoldbergSourceDir: (val) => {
+    const trimmed = val.trim();
+    localStorage.setItem("xero.goldbergSourceDir", trimmed);
+    set({ goldbergSourceDir: trimmed });
   },
 
   markBootCompleted: () => {

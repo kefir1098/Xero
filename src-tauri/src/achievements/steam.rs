@@ -81,7 +81,7 @@ pub fn detect_local_steam_app_id(executable_path: &str) -> Option<(String, Optio
 
 /// Walks up from the executable to find the Steam root (parent of `steamapps`),
 /// falling back to the default Windows install location.
-pub(super) fn find_steam_root_from_path(exe: &Path) -> Option<PathBuf> {
+pub(crate) fn find_steam_root_from_path(exe: &Path) -> Option<PathBuf> {
     let mut cur = exe.parent();
     while let Some(dir) = cur {
         if dir
@@ -118,7 +118,7 @@ fn extract_acf_field(acf_text: &str, key: &str) -> Option<String> {
 }
 
 /// Finds Steam's cached achievement JSON for an app under any `userdata/<id>` profile.
-pub(super) fn find_local_steam_cache_file(steam_root: Option<&Path>, appid: &str) -> Option<PathBuf> {
+pub(crate) fn find_local_steam_cache_file(steam_root: Option<&Path>, appid: &str) -> Option<PathBuf> {
     let root = steam_root?;
     let userdata = root.join("userdata");
     let users = fs::read_dir(userdata).ok()?;
@@ -136,7 +136,7 @@ pub(super) fn find_local_steam_cache_file(steam_root: Option<&Path>, appid: &str
 }
 
 /// Reads locally cached unlocked achievement names from Steam's `userdata/<id>/config/librarycache/<appid>.json`.
-pub(super) fn read_local_steam_unlocked_titles(
+pub(crate) fn read_local_steam_unlocked_titles(
     steam_root: Option<&Path>,
     appid: &str,
 ) -> HashSet<String> {
@@ -200,7 +200,7 @@ pub(super) fn collect_unlocked_from_steam_cache_json(val: &Value, out: &mut Hash
 }
 
 /// Looks up a Steam App ID via the public store search API, matching on title.
-pub(super) fn lookup_steam_appid_by_title(agent: &ureq::Agent, title: &str) -> Option<String> {
+pub(crate) fn lookup_steam_appid_by_title(agent: &ureq::Agent, title: &str) -> Option<String> {
     let query = normalize_search_title(title);
     if query.is_empty() {
         return None;

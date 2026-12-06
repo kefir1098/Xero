@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::{get_emulator_by_id, get_game_by_id, mark_game_started, record_game_session};
 use crate::models::{EmulatorProfile, GameRecord, GameSessionEvent};
+use crate::xero_achievement_bridge::XeroAchievementBridge;
 
 /// Splits a Windows CLI argument string into discrete tokens while preserving quoted segments.
 pub fn split_windows_args(raw: &str) -> Vec<String> {
@@ -158,6 +159,7 @@ pub fn launch_and_monitor_game(
     app: AppHandle,
     db: Arc<Mutex<Connection>>,
     active_game: Arc<Mutex<Option<String>>>,
+    achievement_bridge: Arc<XeroAchievementBridge>,
     game_id: String,
     minimize_window: bool,
 ) -> Result<GameRecord, String> {
@@ -198,6 +200,8 @@ pub fn launch_and_monitor_game(
         *active_guard = Some(game.id.clone());
     }
 
+    achievement_bridge.on_game_started(&started_record);
+
     if minimize_window {
         if let Some(win) = app.get_webview_window("main") {
             let _ = win.minimize();
@@ -224,6 +228,8 @@ pub fn launch_and_monitor_game(
         if let Ok(mut active_guard) = active_game.lock() {
             *active_guard = None;
         }
+
+        achievement_bridge.on_game_stopped(&tracked_id);
 
         let updated_game = if let Ok(conn) = db.lock() {
             record_game_session(&conn, &tracked_id, elapsed_secs).ok()

@@ -1,19 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
+import { XeroMark, XeroWordmark } from "@/components/layout/XeroLogo";
 
 interface XeroBootIntroProps {
-  /** When false the intro is skipped immediately (setting is off / replay flow). */
+  /** When false the intro is skipped immediately (setting is off). */
   enabled: boolean;
-  /** Play the synthesized startup chime. */
+  /** Play the tactile startup sound. */
   soundEnabled: boolean;
-  /** Called once the intro has fully faded out. */
+  /** Called once the intro has finished dissolving out. */
   onComplete: () => void;
 }
 
 /**
- * Synthesizes a short console "power-on" sound with the Web Audio API:
- * a rising sub-bass swell plus a bright major-9th chord.
+ * Synthesizes a short, dry, tactile two-note console click + fifth interval
+ * (~0.65s total) timed to the diagonal lock of the XERO mark.
  */
-function playXeroStartupChime() {
+function playXeroHardwareBootSound() {
   try {
     const AudioCtx =
       window.AudioContext ||
@@ -25,104 +26,102 @@ function playXeroStartupChime() {
     const now = ctx.currentTime;
 
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.16, now + 0.52);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + 2.45);
+    master.gain.setValueAtTime(0.85, now);
     master.connect(ctx.destination);
 
-    // Sub-bass warm console power-on swell + crystalline major-9th lock chime at t = 0.48s
-    const subOsc = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    subOsc.type = "sine";
-    subOsc.frequency.setValueAtTime(87.31, now); // F2
-    subOsc.frequency.exponentialRampToValueAtTime(174.61, now + 0.52); // F3
-    subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.exponentialRampToValueAtTime(0.32, now + 0.46);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
-    subOsc.connect(subGain);
-    subGain.connect(master);
-    subOsc.start(now);
-    subOsc.stop(now + 2.0);
+    // 1. Subtle mechanical snap transient when the two diagonal ribbons lock (t = 0.28s)
+    const snapTime = now + 0.28;
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = "sine";
+    bodyOsc.frequency.setValueAtTime(185, snapTime);
+    bodyOsc.frequency.exponentialRampToValueAtTime(68, snapTime + 0.032);
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.setValueAtTime(0.09, snapTime);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, snapTime + 0.038);
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(master);
+    bodyOsc.start(snapTime);
+    bodyOsc.stop(snapTime + 0.045);
 
-    const chord = [349.23, 440.0, 523.25, 659.25, 783.99];
-    chord.forEach((freq, idx) => {
+    // 2. Clean, warm felt two-note interval (F4 -> C5) with quick natural decay
+    const notes = [
+      { freq: 349.23, start: now + 0.29, peak: 0.095, dur: 0.46 },
+      { freq: 523.25, start: now + 0.365, peak: 0.085, dur: 0.56 },
+    ];
+
+    for (const note of notes) {
       const osc = ctx.createOscillator();
-      const noteGain = ctx.createGain();
+      const harmonic = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const harmGain = ctx.createGain();
 
-      osc.type = idx < 2 ? "sine" : "triangle";
-      const start = now + 0.46 + idx * 0.045;
-      osc.frequency.setValueAtTime(freq, start);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(note.freq, note.start);
+
+      harmonic.type = "triangle";
+      harmonic.frequency.setValueAtTime(note.freq * 2, note.start);
+      harmGain.gain.setValueAtTime(0.14, note.start);
 
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(2800, start);
-      filter.frequency.exponentialRampToValueAtTime(750, now + 2.3);
+      filter.frequency.setValueAtTime(1650, note.start);
+      filter.frequency.exponentialRampToValueAtTime(620, note.start + note.dur);
 
-      noteGain.gain.setValueAtTime(0.0001, now);
-      noteGain.gain.setValueAtTime(0.0001, start);
-      noteGain.gain.exponentialRampToValueAtTime(0.26 / (idx * 0.3 + 1), start + 0.08);
-      noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.setValueAtTime(0.0001, note.start);
+      gain.gain.linearRampToValueAtTime(note.peak, note.start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, note.start + note.dur);
 
       osc.connect(filter);
-      filter.connect(noteGain);
-      noteGain.connect(master);
+      harmonic.connect(harmGain);
+      harmGain.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
 
-      osc.start(start);
-      osc.stop(now + 2.4);
-    });
+      osc.start(note.start);
+      harmonic.start(note.start);
+      osc.stop(note.start + note.dur + 0.03);
+      harmonic.stop(note.start + note.dur + 0.03);
+    }
 
     window.setTimeout(() => {
       void ctx.close().catch(() => {});
-    }, 2650);
+    }, 1150);
   } catch {
-    // Audio optional
+    // Audio output is optional
   }
 }
 
-/** Letters animated in one-by-one under the emblem. */
-const BRAND_LETTERS = ["X", "E", "R", "O"];
-
 /**
- * Full-screen XERO boot animation.
+ * Minimal, tactile console startup screen.
  *
- * Stages: `booting` (emblem + letters) → `bloom` (white iris expands) →
- * `fadeout` → `done`. Any key or click skips it (F11 is excluded so fullscreen
- * still works). Runs once per launch unless disabled in Console Settings.
+ * Uses the same matte alabaster surface (#f6f7f9) as the dashboard:
+ * the stadium `0` settles into place while the flat-cut slash glides cleanly
+ * through its negative-space channel alongside a masked wordmark reveal.
  */
 export const XeroBootIntro: React.FC<XeroBootIntroProps> = ({
   enabled,
   soundEnabled,
   onComplete,
 }) => {
-  const [stage, setStage] = useState<"booting" | "bloom" | "fadeout" | "done">(
-    enabled ? "booting" : "done"
+  const [stage, setStage] = useState<"playing" | "fadeout" | "done">(
+    enabled ? "playing" : "done"
   );
-  // Guards against calling `onComplete` twice (timeout + user skip).
   const finishedRef = useRef(false);
 
-  /** Skip (click/key) or run the normal bloom → fade-out sequence. */
-  const triggerSkipOrFinish = (immediate = false) => {
+  const finishIntro = (immediate = false) => {
     if (finishedRef.current) return;
     finishedRef.current = true;
 
-    if (immediate) {
-      setStage("fadeout");
-      window.setTimeout(() => {
+    setStage("fadeout");
+    window.setTimeout(
+      () => {
         setStage("done");
         onComplete();
-      }, 260);
-      return;
-    }
-
-    // Radial pearl-white iris bloom expands from the X emblem into the light dashboard
-    setStage("bloom");
-    window.setTimeout(() => {
-      setStage("fadeout");
-      window.setTimeout(() => {
-        setStage("done");
-        onComplete();
-      }, 320);
-    }, 520);
+      },
+      immediate ? 180 : 280
+    );
   };
 
   useEffect(() => {
@@ -132,22 +131,41 @@ export const XeroBootIntro: React.FC<XeroBootIntroProps> = ({
     }
 
     if (soundEnabled) {
-      playXeroStartupChime();
+      playXeroHardwareBootSound();
     }
 
-    // Auto-finish after the full animation; any key can skip early.
-    const bloomTimer = window.setTimeout(() => {
-      triggerSkipOrFinish(false);
-    }, 1850);
+    const doneTimer = window.setTimeout(() => {
+      finishIntro(false);
+    }, 1380);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F11") return; // keep fullscreen shortcut working
-      triggerSkipOrFinish(true);
+      if (e.key === "F11") return;
+      finishIntro(true);
     };
+
+    // Allow skipping with gamepad face/start buttons as well
+    let rafId = 0;
+    const pollSkipButton = () => {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const pad of pads) {
+        if (!pad) continue;
+        if (
+          pad.buttons[0]?.pressed ||
+          pad.buttons[1]?.pressed ||
+          pad.buttons[9]?.pressed
+        ) {
+          finishIntro(true);
+          return;
+        }
+      }
+      rafId = window.requestAnimationFrame(pollSkipButton);
+    };
+    rafId = window.requestAnimationFrame(pollSkipButton);
 
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.clearTimeout(bloomTimer);
+      window.clearTimeout(doneTimer);
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener("keydown", onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,116 +175,21 @@ export const XeroBootIntro: React.FC<XeroBootIntroProps> = ({
 
   return (
     <div
-      onClick={() => triggerSkipOrFinish(true)}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#090c14] transition-opacity duration-300 cursor-pointer ${
+      onClick={() => finishIntro(true)}
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-[#f6f7f9] transition-opacity duration-300 cursor-pointer ${
         stage === "fadeout" ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Coral/sky nebula glow behind the emblem. */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at 50% 46%, rgba(240, 98, 82, 0.22) 0%, rgba(56, 189, 248, 0.08) 34%, transparent 65%)",
-        }}
-      />
+      <div className="xero-boot-lockup flex items-center gap-4">
+        <XeroMark className="h-[54px] w-[54px] shrink-0" animated />
 
-      {/* Orbiting halo, impact ring, and the animated XERO emblem. */}
-      <div className="relative flex items-center justify-center">
-        <div className="xero-impact-ring pointer-events-none absolute h-36 w-36 rounded-full border-2 border-[#f47564]/60 shadow-[0_0_40px_rgba(240,98,82,0.5)]" />
-
-        <svg
-          viewBox="0 0 160 160"
-          className="xero-orbit-arc pointer-events-none absolute h-44 w-44"
-          fill="none"
-        >
-          <circle
-            cx="80"
-            cy="80"
-            r="72"
-            stroke="url(#xeroOrbitGrad)"
-            strokeWidth="1.5"
-            strokeDasharray="150 320"
-            strokeLinecap="round"
+        <div className="xero-boot-wordmark-clip overflow-hidden py-1">
+          <XeroWordmark
+            className="xero-boot-wordmark-slide h-[26px] w-auto block"
+            color="#3d424c"
           />
-          <defs>
-            <linearGradient id="xeroOrbitGrad" x1="0" y1="0" x2="160" y2="160">
-              <stop stopColor="#f67c6a" />
-              <stop offset="0.5" stopColor="#7dd3fc" />
-              <stop offset="1" stopColor="transparent" />
-            </linearGradient>
-          </defs>
-        </svg>
-
-        {/* XERO emblem: rounded oval body + diagonal slash. */}
-        <svg
-          viewBox="0 0 80 80"
-          className="relative z-10 h-24 w-24 drop-shadow-[0_0_28px_rgba(240,98,82,0.55)]"
-          fill="none"
-        >
-          {/* Oval body scaling in. */}
-          <ellipse
-            cx="40"
-            cy="40"
-            rx="16.4"
-            ry="26.4"
-            stroke="url(#xeroBootMark)"
-            strokeWidth="8.4"
-            className="xero-oval-in"
-          />
-          {/* Diagonal slash drawing across the oval. */}
-          <path
-            d="M20.8 68L59.2 12"
-            stroke="url(#xeroBootMark)"
-            strokeWidth="8.4"
-            strokeLinecap="round"
-            className="xero-slash-draw"
-          />
-          <defs>
-            <linearGradient
-              id="xeroBootMark"
-              x1="20"
-              y1="12"
-              x2="60"
-              y2="68"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop stopColor="#ff8a78" />
-              <stop offset="1" stopColor="#e64838" />
-            </linearGradient>
-          </defs>
-        </svg>
+        </div>
       </div>
-
-      {/* X E R O letters fade/stagger in. */}
-      <div className="relative z-10 mt-7 flex items-center gap-4">
-        {BRAND_LETTERS.map((ch, idx) => (
-          <span
-            key={ch}
-            style={{ animationDelay: `${0.56 + idx * 0.065}s` }}
-            className="xero-char-in text-3xl font-bold tracking-widest text-white"
-          >
-            {ch}
-          </span>
-        ))}
-      </div>
-
-      <div
-        style={{ animationDelay: "0.86s" }}
-        className="xero-char-in relative z-10 mt-2 text-[10px] font-semibold tracking-[0.34em] uppercase text-slate-400"
-      >
-        CONSOLE SYSTEM
-      </div>
-
-      {/* Pearl-white iris that expands to reveal the dashboard. */}
-      {(stage === "bloom" || stage === "fadeout") && (
-        <div
-          className="xero-iris-bloom pointer-events-none absolute h-24 w-24 rounded-full bg-[#f6f7fa]"
-          style={{
-            boxShadow: "0 0 80px 40px #f6f7fa",
-          }}
-        />
-      )}
     </div>
   );
 };

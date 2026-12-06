@@ -76,6 +76,7 @@ pub fn discover_local_achievement_file(executable_path: &str) -> Option<PathBuf>
 /// 1. Checks for local offline achievement files (`achievements.json`, `achievements.ini`, etc.)
 /// 2. Checks for local Steam installation (`appmanifest_*.acf`) and syncs `userdata` cache
 /// 3. Optionally queries Steam catalog by title if requested (`allow_title_lookup`)
+#[allow(dead_code)]
 pub fn fetch_achievements_for_game(
     title: &str,
     platform: &str,

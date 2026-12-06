@@ -314,12 +314,12 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
 
       {/* Counter + thin scrubber: click or drag to move across the whole list. */}
       {games.length > 1 && (
-        <div className="relative z-20 mt-1 flex w-[260px] max-w-[70%] flex-col items-center gap-2 md:w-[320px]">
-          {/* 1-based position out of the total (e.g. 12 / 540). */}
-          <div className="text-[11px] font-semibold tracking-[0.24em] text-slate-500 tabular-nums">
-            <span className="text-slate-700">{clampedFocus + 1}</span>
-            <span className="mx-1.5 text-slate-400/80">/</span>
-            <span>{games.length}</span>
+        <div className="relative z-20 mt-1 flex w-[260px] max-w-[70%] flex-col items-center gap-1.5 md:w-[320px]">
+          {/* 1-based position out of the total (e.g. 4 / 7) with high-contrast pill backing. */}
+          <div className="inline-flex items-center rounded-full bg-white/88 px-2.5 py-0.5 text-[12px] tracking-[0.12em] tabular-nums shadow-[0_1px_3px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/[0.09] backdrop-blur-xs">
+            <span className="font-extrabold text-[#171c26]">{clampedFocus + 1}</span>
+            <span className="mx-1.5 font-semibold text-[#687285]">/</span>
+            <span className="font-bold text-[#333b4a]">{games.length}</span>
           </div>
 
           <div
@@ -337,7 +337,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
             className="group/scrub relative flex h-4 w-full cursor-pointer touch-none items-center"
           >
             {/* Slim track with coral fill up to the focused game. */}
-            <div className="h-[3px] w-full overflow-hidden rounded-full bg-slate-400/25">
+            <div className="h-[3.5px] w-full overflow-hidden rounded-full bg-slate-900/[0.14]">
               <div
                 className="h-full rounded-full bg-[#eb5747] transition-[width] duration-150"
                 style={{ width: `${scrubPct}%` }}

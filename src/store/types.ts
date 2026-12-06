@@ -101,6 +101,7 @@ export interface LibraryStoreState {
   autoCoverPolicy: AutoCoverPolicy;
   bootIntroEnabled: boolean;
   bootSoundEnabled: boolean;
+  goldbergSourceDir: string;
   bootCompleted: boolean;
   launchingGameId: string | null;
   activeGameId: string | null;
@@ -139,6 +140,7 @@ export interface LibraryStoreState {
   setAutoCoverPolicy: (policy: AutoCoverPolicy) => void;
   setBootIntroEnabled: (val: boolean) => void;
   setBootSoundEnabled: (val: boolean) => void;
+  setGoldbergSourceDir: (val: string) => void;
   markBootCompleted: () => void;
   replayBootIntro: () => void;
   triggerLaunchWithEffect: (gameId: string) => Promise<void>;

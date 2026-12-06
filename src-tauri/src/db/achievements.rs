@@ -114,6 +114,37 @@ pub fn store_loaded_achievements(
     Ok((game, list))
 }
 
+/// Resets a game's achievement status back to the unloaded default.
+pub fn reset_achievement_status(
+    conn: &Connection,
+    game_id: &str,
+) -> Result<GameRecord, String> {
+    let existing = get_game_by_id(conn, game_id)?;
+    let default_source = if existing.emulator_id.is_some() {
+        "Emulator / Console ROM"
+    } else {
+        "PC Disc / Standalone"
+    };
+
+    conn.execute(
+        "DELETE FROM game_achievements WHERE game_id = ?1",
+        params![game_id],
+    )
+    .map_err(|e| format!("Failed to clear game achievements: {e}"))?;
+
+    conn.execute(
+        "UPDATE games
+         SET achievement_status = 'unloaded',
+             achievement_source = ?2,
+             achievement_file_path = ''
+         WHERE id = ?1",
+        params![game_id, default_source],
+    )
+    .map_err(|e| format!("Failed to reset achievement status: {e}"))?;
+
+    get_game_by_id(conn, game_id)
+}
+
 /// Persists the file path the watcher should poll for a game.
 pub fn set_game_achievement_file_path(
     conn: &Connection,

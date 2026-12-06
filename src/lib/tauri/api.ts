@@ -10,8 +10,11 @@ import type {
   EmulatorProfile,
   GameAchievementsResponse,
   GameRecord,
+  GoldbergRestoreResponse,
+  GoldbergSetupResponse,
   ScanFolder,
   ScanReport,
+  SteamApiInspection,
   UpsertEmulatorPayload,
   UpsertGamePayload,
   UpsertScanFolderPayload,
@@ -176,6 +179,43 @@ export const api = {
     return invoke<GameAchievementsResponse>("import_achievements_from_file", {
       gameId,
       filePath,
+    });
+  },
+
+  resetGameAchievementStatus: async (gameId: string): Promise<GameRecord> => {
+    assertTauri();
+    return invoke<GameRecord>("reset_game_achievement_status", { gameId });
+  },
+
+  // ---- Opt-in Goldberg setup (Bring-Your-Own-DLLs) ---------------------------------
+  inspectGameSteamApi: async (
+    gameId: string,
+    goldbergSourceDir?: string | null
+  ): Promise<SteamApiInspection> => {
+    assertTauri();
+    return invoke<SteamApiInspection>("inspect_game_steam_api", {
+      gameId,
+      goldbergSourceDir: goldbergSourceDir ?? null,
+    });
+  },
+
+  enableGoldbergSetup: async (
+    gameId: string,
+    appId: string,
+    goldbergSourceDir: string
+  ): Promise<GoldbergSetupResponse> => {
+    assertTauri();
+    return invoke<GoldbergSetupResponse>("enable_goldberg_setup", {
+      gameId,
+      appId,
+      goldbergSourceDir,
+    });
+  },
+
+  restoreOriginalSteamApi: async (gameId: string): Promise<GoldbergRestoreResponse> => {
+    assertTauri();
+    return invoke<GoldbergRestoreResponse>("restore_original_steam_api", {
+      gameId,
     });
   },
 

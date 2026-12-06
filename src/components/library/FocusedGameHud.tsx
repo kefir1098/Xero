@@ -58,7 +58,13 @@ export const FocusedGameHud: React.FC<FocusedGameHudProps> = ({
       </div>
 
       {/* Crisp Metadata Badge Row ('PC • 14 HRS PLAYED') */}
-      <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold tracking-[0.12em] uppercase text-[#666f80]">
+      {/* Extra top margin keeps the title anchored under the scrubber while
+          pushing the badges + LAUNCH further down. */}
+      <div
+        className={`flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold tracking-[0.12em] uppercase text-[#666f80] ${
+          compact ? "mt-1.5" : "mt-5"
+        }`}
+      >
         <span className="rounded-md bg-white/75 px-2 py-0.5 text-[#3c4352] shadow-2xs ring-1 ring-black/[0.06]">
           {platformLabel}
         </span>

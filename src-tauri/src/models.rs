@@ -209,5 +209,52 @@ pub struct WatcherStatus {
     pub watched_count: usize,
 }
 
+/// One `steam_api(64).dll` found inside a game folder.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamApiDllInfo {
+    pub path: String,
+    pub file_name: String,
+    pub backup_path: String,
+    pub backup_exists: bool,
+    pub source_path: String,
+    pub source_available: bool,
+}
+
+/// Result of the read-only Goldberg/source inspection used by the Achievements Hub.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamApiInspection {
+    pub game_dir: String,
+    pub dlls: Vec<SteamApiDllInfo>,
+    pub is_active: bool,
+    pub source_dir: String,
+    pub source_api32: bool,
+    pub source_api64: bool,
+    /// Detected Steam App ID (ASCII digits) or an empty string.
+    pub app_id: String,
+}
+
+/// Result of enabling the opt-in Goldberg setup.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoldbergSetupResponse {
+    pub game: GameRecord,
+    pub app_id: String,
+    pub achievement_file_path: String,
+    pub backup_paths: Vec<String>,
+    pub copied_paths: Vec<String>,
+    pub watch_paths: Vec<String>,
+}
+
+/// Result of restoring the original `steam_api(64).dll` files.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoldbergRestoreResponse {
+    pub game: GameRecord,
+    pub restored_paths: Vec<String>,
+    pub removed_app_id_file: bool,
+}
+
 
 

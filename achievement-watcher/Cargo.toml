@@ -1,0 +1,17 @@
+[package]
+name = "achievement-watcher"
+version = "0.1.0"
+description = "Standalone passive achievement watcher, parser, schema resolver, and unlock notification queue"
+edition = "2021"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+walkdir = "2"
+# `tls` installs ureq's default HTTPS backend (rustls in ureq 2.12).
+# Enabling only `native-tls` compiles the dependency but does NOT register a
+# default connector, which caused: "no TLS backend is configured".
+ureq = { version = "2.10", default-features = false, features = ["tls", "json"] }
+urlencoding = "2.1"
+scraper = "0.22"
