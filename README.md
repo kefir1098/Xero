@@ -1,15 +1,15 @@
-# Aurora Desk — XERO
+# Xero
 
-**Aurora Desk** (branded **XERO** throughout the UI) is a standalone, offline-first Windows 10/11 desktop game and emulator dashboard inspired by the Xbox 360 Aurora Dashboard. It is built with **Tauri v2** (Rust + SQLite) and **React 19, TypeScript, Vite & Tailwind CSS v4**.
+**Xero** is a standalone, offline-first Windows 10/11 desktop game and emulator dashboard inspired by the **Aurora dashboard for the Xbox 360**. It is built with **Tauri v2** (Rust + SQLite) and **React 19, TypeScript, Vite & Tailwind CSS v4**.
 
-![Aurora Desk 3D Coverflow](screenshots/coverflow.png)
+![Xero 3D Coverflow](screenshots/coverflow.png)
 
 ## Highlights
 
 ### Library & browsing
 
 - **3D Cover Carousel & Clean Grid View** — Hardware-accelerated 3D Coverflow shelf with critically-damped spring scrolling, windowed DOM virtualization for 200+ game libraries, floor reflections, and a one-key toggle (`V` / `View` / `Share`) to a responsive 2D Grid View.
-- **Dynamic Crossfading Backdrop** — Full-bleed 16:9 artwork backdrop with radial vignette and procedural Aurora fallback themes.
+- **Dynamic Crossfading Backdrop** — Full-bleed 16:9 artwork backdrop with radial vignette and procedural gradient fallback themes.
 - **Automatic Cover Finder** — Offline-first artwork lookup: sibling/folder art is used first, then remote providers (**Steam store, GOG, Libretro boxart, Wikipedia**). Choose a policy (`ask` / `always` / `never`), confirm batches in a permission modal, and watch live download progress. Artwork is validated (HTTPS host allowlist + image magic bytes) before it is stored.
 
 ### Input
@@ -46,6 +46,8 @@
 | Goldberg save (watched) | `%APPDATA%\Goldberg SteamEmu Saves\{app_id}\achievements.json` |
 | GSE save (watched) | `%APPDATA%\GSE Saves\{app_id}\achievements.json` |
 | Original DLL backups | `<game folder>\steam_api(64).dll.xero_backup` |
+
+> The on-disk app-data folder is still named `AuroraDesk` for backward compatibility.
 
 Frontend preferences (view mode, boot intro/sound, cover policy, watcher mode, Goldberg folder) are persisted in `localStorage` under the `aurora.*` / `xero.*` keys.
 
@@ -94,7 +96,7 @@ Safety guarantees:
 The code is organized by feature so each part has an obvious home. Frontend imports use the `@/` alias (mapped to `src/`), and Rust modules re-export their public API so call paths stay stable.
 
 ```text
-aurora-desk/
+xero/
 ├─ src/                          Frontend (React + TypeScript)
 │  ├─ App.tsx                    App shell / orchestration
 │  ├─ main.tsx                   React entry point
