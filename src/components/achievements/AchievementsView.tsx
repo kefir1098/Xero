@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FileUp, Loader2, RefreshCw } from "lucide-react";
 
 import { CoverCard } from "@/components/library/CoverCard";
@@ -40,16 +40,29 @@ export const AchievementsView: React.FC = () => {
   const [steamApiInspection, setSteamApiInspection] =
     useState<SteamApiInspection | null>(null);
   const [inspectionNonce, setInspectionNonce] = useState(0);
-  const [goldbergMode, setGoldbergMode] = useState<"enable" | "restore" | null>(
-    null
-  );
+  const [goldbergDialogOpen, setGoldbergDialogOpen] = useState(false);
   const [goldbergGameId, setGoldbergGameId] = useState<string | null>(null);
   const [goldbergInspection, setGoldbergInspection] =
     useState<SteamApiInspection | null>(null);
   const [goldbergBusy, setGoldbergBusy] = useState(false);
+  const [syncAllProgress, setSyncAllProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
 
   const selectedGame: GameRecord | null =
     games.find((g) => g.id === selectedGameId) ?? games[0] ?? null;
+
+  const selectedGameIdRef = useRef<string | null>(selectedGame?.id ?? null);
+  selectedGameIdRef.current = selectedGame?.id ?? null;
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const selectedCoverUrl = useArtworkUrl(
     selectedGame?.bannerPath || selectedGame?.coverPath || ""
@@ -149,8 +162,21 @@ export const AchievementsView: React.FC = () => {
   ]);
 
   // ---- Data actions ------------------------------------------------------------
+  const syncingAll = syncAllProgress !== null;
+
+  const unloadedSyncTargets = games.filter((g) => {
+    const isPc =
+      !g.emulatorId &&
+      (!g.platform.trim() || g.platform.trim().toLowerCase() === "pc");
+    return (
+      isPc &&
+      g.achievementStatus !== "loaded" &&
+      g.achievementStatus !== "unsupported"
+    );
+  });
+
   const handleLoadAchievements = async (allowTitleLookup: boolean) => {
-    if (!selectedGame || fetchingRemote) return;
+    if (!selectedGame || fetchingRemote || syncingAll) return;
     setConfirmCatalogLookup(false);
     setFetchingRemote(true);
     try {
@@ -178,8 +204,51 @@ export const AchievementsView: React.FC = () => {
     }
   };
 
+  const handleSyncAll = async () => {
+    if (syncingAll || fetchingRemote || unloadedSyncTargets.length === 0) {
+      return;
+    }
+
+    const targets = [...unloadedSyncTargets];
+    let loadedCount = 0;
+
+    setSyncAllProgress({ current: 0, total: targets.length });
+    try {
+      for (let i = 0; i < targets.length; i += 1) {
+        if (!mountedRef.current) return;
+        const target = targets[i];
+        setSyncAllProgress({ current: i + 1, total: targets.length });
+        try {
+          const res = await api.loadGameAchievements(target.id, true);
+          if (!mountedRef.current) return;
+          syncGameRecord(res.game);
+          if (res.game.id === selectedGameIdRef.current) {
+            setAchievements(res.achievements);
+          }
+          if (res.achievements.length > 0) {
+            loadedCount += 1;
+          }
+        } catch {
+          // Silently skip games without Steam achievements or lookup failures.
+        }
+      }
+
+      if (!mountedRef.current) return;
+      showToast(
+        loadedCount > 0
+          ? `Synced achievements for ${loadedCount} ${loadedCount === 1 ? "game" : "games"}.`
+          : "All games checked.",
+        loadedCount > 0 ? "success" : "info"
+      );
+    } finally {
+      if (mountedRef.current) {
+        setSyncAllProgress(null);
+      }
+    }
+  };
+
   const handleImportFromFile = async () => {
-    if (!selectedGame || fetchingRemote) return;
+    if (!selectedGame || fetchingRemote || syncingAll) return;
     const picked = await pickAchievementFile();
     if (!picked) return;
 
@@ -210,7 +279,7 @@ export const AchievementsView: React.FC = () => {
   };
 
   const handleResetStatus = async () => {
-    if (!selectedGame || fetchingRemote) return;
+    if (!selectedGame || fetchingRemote || syncingAll) return;
     setFetchingRemote(true);
     try {
       const updated = await api.resetGameAchievementStatus(selectedGame.id);
@@ -226,16 +295,43 @@ export const AchievementsView: React.FC = () => {
 
   // ---- Opt-in Goldberg setup ----------------------------------------------------
   const goldbergActive = steamApiInspection?.isActive ?? false;
-  const hasSteamApiDll = (steamApiInspection?.dlls.length ?? 0) > 0;
+  const showGoldbergButton =
+    (steamApiInspection?.dlls.length ?? 0) > 0 || goldbergActive;
   const goldbergTargetGame =
     games.find((game) => game.id === goldbergGameId) ?? selectedGame;
 
-  const handleGoldbergAction = () => {
-    if (!selectedGame || !steamApiInspection) return;
+  const handleRestoreOneClick = async (gameId: string) => {
+    if (goldbergBusy) return;
+    setGoldbergBusy(true);
+    try {
+      const res = await api.restoreOriginalSteamApi(gameId);
+      syncGameRecord(res.game);
+      showToast("Original DLL restored.", "success");
+      setInspectionNonce((value) => value + 1);
+    } catch (err) {
+      showToast(String(err), "error");
+    } finally {
+      setGoldbergBusy(false);
+    }
+  };
 
-    if (!steamApiInspection.isActive && !goldbergSourceDir.trim()) {
+  const handleGoldbergAction = () => {
+    if (!selectedGame || !steamApiInspection || goldbergBusy) return;
+
+    // 1-click restore when Goldberg backup is currently active
+    if (steamApiInspection.isActive) {
+      void handleRestoreOneClick(selectedGame.id);
+      return;
+    }
+
+    // Require a valid local Goldberg folder in Settings before opening the dialog
+    const hasValidGoldbergDir =
+      Boolean(goldbergSourceDir.trim()) &&
+      (steamApiInspection.sourceApi32 || steamApiInspection.sourceApi64);
+
+    if (!hasValidGoldbergDir) {
       showToast(
-        "Choose your local Goldberg DLL folder in Settings first.",
+        "Please select a valid local Goldberg folder (containing steam_api.dll / steam_api64.dll) in Settings first.",
         "info"
       );
       openSettingsModal("preferences");
@@ -244,30 +340,24 @@ export const AchievementsView: React.FC = () => {
 
     setGoldbergGameId(selectedGame.id);
     setGoldbergInspection(steamApiInspection);
-    setGoldbergMode(steamApiInspection.isActive ? "restore" : "enable");
+    setGoldbergDialogOpen(true);
   };
 
   const handleGoldbergConfirm = async (appId: string) => {
-    if (!goldbergGameId || !goldbergMode) return;
+    if (!goldbergGameId || !goldbergDialogOpen) return;
     setGoldbergBusy(true);
     try {
-      if (goldbergMode === "enable") {
-        const res = await api.enableGoldbergSetup(
-          goldbergGameId,
-          appId,
-          goldbergSourceDir
-        );
-        syncGameRecord(res.game);
-        showToast(
-          `Automatic tracking enabled for App ID ${res.appId}. Watching ${res.achievementFilePath}.`,
-          "success"
-        );
-      } else {
-        const res = await api.restoreOriginalSteamApi(goldbergGameId);
-        syncGameRecord(res.game);
-        showToast("Original Steam API DLL restored.", "success");
-      }
-      setGoldbergMode(null);
+      const res = await api.enableGoldbergSetup(
+        goldbergGameId,
+        appId,
+        goldbergSourceDir
+      );
+      syncGameRecord(res.game);
+      showToast(
+        `Goldberg auto-tracking enabled (App ID ${res.appId}). Watching: ${res.achievementFilePath}`,
+        "success"
+      );
+      setGoldbergDialogOpen(false);
       setGoldbergGameId(null);
       setGoldbergInspection(null);
       setInspectionNonce((value) => value + 1);
@@ -322,38 +412,33 @@ export const AchievementsView: React.FC = () => {
     selectedGame?.achievementStatus === "loaded" && achievements.length > 0;
 
   return (
-    <div className="relative z-20 flex w-full flex-1 flex-col gap-5 overflow-hidden px-8 pb-3 pt-2 md:px-12">
-      {/* ---- Minimal floating top title + overall unlocked counter ----------- */}
-      <div className="flex items-center gap-3">
-        <h2 className="text-xs font-extrabold tracking-[0.18em] uppercase text-slate-500 dark:text-slate-400">
-          Achievements
-        </h2>
-        <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase text-slate-700 ring-1 ring-slate-900/[0.07] dark:bg-[#1c2029] dark:text-slate-200 dark:ring-white/[0.10]">
-          {totalUnlockedAll}
-          {totalPossibleAll > 0 ? ` / ${totalPossibleAll}` : ""} Unlocked
-        </span>
-      </div>
-
+    <div className="relative z-20 flex w-full flex-1 flex-col gap-4 overflow-hidden px-8 pt-3 pb-3 md:px-12">
       {/* ---- Floating two-column stage (no enclosing white cards) ------------ */}
       <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row lg:gap-8">
         <AchievementGameList
           games={games}
           selectedGameId={selectedGame?.id ?? null}
           onSelect={setSelectedGameId}
+          totalUnlockedAll={totalUnlockedAll}
+          totalPossibleAll={totalPossibleAll}
+          unloadedCount={unloadedSyncTargets.length}
+          syncingAll={syncingAll}
+          syncProgress={syncAllProgress}
+          disabled={fetchingRemote}
+          onSyncAll={() => void handleSyncAll()}
         />
 
         {selectedGame && (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* ---- Selected game Hero ---------------------------------------- */}
-            <div className="relative flex flex-col gap-6 pt-2 pb-4 sm:flex-row sm:items-center md:gap-9">
-              {/* Soft cover-tinted ambient glow anchored behind the 3D cover & header */}
+            <div className="relative flex flex-col gap-6 pt-2 pb-5 sm:flex-row sm:items-center md:gap-9">
+              {/* Softly feathered cover-tinted wash behind the 3D cover & header */}
               <div
-                className={`pointer-events-none absolute rounded-full transition-all duration-500 ${
-                  hasLoaded
-                    ? "-top-24 -left-12 h-64 w-80 opacity-85 blur-3xl"
-                    : "-top-14 -left-6 h-48 w-64 opacity-70 blur-2xl"
-                }`}
-                style={{ background: heroGlow }}
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-x-8 -top-10 bottom-0 opacity-35 transition-all duration-500 dark:opacity-28"
+                style={{
+                  background: `radial-gradient(ellipse 340px 210px at 110px 105px, ${heroGlow} 0%, transparent 72%)`,
+                }}
               />
 
               {/* 3D Physical Keep-Case matching the Carousel look */}
@@ -367,6 +452,7 @@ export const AchievementsView: React.FC = () => {
                     isFocused
                     variant="case3d"
                     showDisc={false}
+                    hideDisc
                   />
                 </div>
               </div>
@@ -374,16 +460,10 @@ export const AchievementsView: React.FC = () => {
               {/* Hero title, thin red accent bar, metadata, and actions */}
               <div className="relative z-10 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] uppercase ${
-                      isSteamDetected
-                        ? "bg-sky-500/12 text-sky-700 dark:bg-sky-500/18 dark:text-sky-300"
-                        : "bg-white/80 text-slate-600 ring-1 ring-slate-900/[0.07] dark:bg-white/[0.08] dark:text-slate-300 dark:ring-white/[0.10]"
-                    }`}
-                  >
-                    {selectedGame.platform || "PC"} •{" "}
+                  <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-slate-500 dark:text-slate-400">
+                    {selectedGame.platform || "PC"} ·{" "}
                     {hasLoaded
-                      ? `${unlockedCount} / ${totalCount} (${completionPct}%)`
+                      ? `${unlockedCount} / ${totalCount} Unlocked (${completionPct}%)`
                       : isSteamDetected
                         ? "Steam Ready"
                         : selectedGame.achievementStatus === "unsupported"
@@ -397,7 +477,7 @@ export const AchievementsView: React.FC = () => {
                     (selectedGame.achievementStatus === "unsupported" ? (
                       <button
                         type="button"
-                        disabled={fetchingRemote}
+                        disabled={fetchingRemote || syncingAll}
                         onClick={() => void handleResetStatus()}
                         className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
                       >
@@ -406,7 +486,7 @@ export const AchievementsView: React.FC = () => {
                     ) : (
                       <button
                         type="button"
-                        disabled={fetchingRemote}
+                        disabled={fetchingRemote || syncingAll}
                         onClick={() => void handleLoadAchievements(false)}
                         className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
                       >
@@ -437,7 +517,7 @@ export const AchievementsView: React.FC = () => {
                   <div className="mt-5 flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      disabled={fetchingRemote}
+                      disabled={fetchingRemote || syncingAll}
                       onClick={() => void handleImportFromFile()}
                       className="inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50 dark:bg-[#1e222c] dark:text-[#e6e9f2] dark:ring-white/[0.10] dark:hover:bg-[#262b38]"
                     >
@@ -446,7 +526,7 @@ export const AchievementsView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={fetchingRemote}
+                      disabled={fetchingRemote || syncingAll}
                       onClick={() => void handleLoadAchievements(true)}
                       className="inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50 dark:bg-[#1e222c] dark:text-[#e6e9f2] dark:ring-white/[0.10] dark:hover:bg-[#262b38]"
                     >
@@ -457,11 +537,11 @@ export const AchievementsView: React.FC = () => {
                       />
                       <span>{fetchingRemote ? "Syncing..." : "Sync"}</span>
                     </button>
-                    {hasSteamApiDll && (
+                    {showGoldbergButton && (
                       <AutoTrackingButton
                         active={goldbergActive}
                         busy={goldbergBusy}
-                        disabled={fetchingRemote}
+                        disabled={fetchingRemote || syncingAll}
                         onClick={handleGoldbergAction}
                       />
                     )}
@@ -471,12 +551,12 @@ export const AchievementsView: React.FC = () => {
                     selectedGame={selectedGame}
                     isSteamDetected={isSteamDetected}
                     isConsoleRom={isConsoleRom}
-                    fetchingRemote={fetchingRemote}
+                    fetchingRemote={fetchingRemote || syncingAll}
                     confirmCatalogLookup={confirmCatalogLookup}
                     onSetConfirmCatalogLookup={setConfirmCatalogLookup}
                     onLoadAchievements={handleLoadAchievements}
                     onImportFromFile={handleImportFromFile}
-                    showAutoTracking={hasSteamApiDll}
+                    showAutoTracking={showGoldbergButton}
                     autoTrackingActive={goldbergActive}
                     autoTrackingBusy={goldbergBusy}
                     onAutoTracking={handleGoldbergAction}
@@ -485,9 +565,9 @@ export const AchievementsView: React.FC = () => {
               </div>
             </div>
 
-            {/* ---- Loaded achievement rows (floating cleanly below Hero) ----- */}
+            {/* ---- Loaded achievement rows (hairline list below Hero) -------- */}
             {!loadingList && hasLoaded && (
-              <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl bg-white/65 shadow-[0_8px_30px_rgba(15,23,42,0.04)] backdrop-blur-md dark:bg-[#161921]/78 dark:ring-1 dark:ring-white/[0.07] dark:shadow-[0_12px_34px_rgba(0,0,0,0.36)]">
+              <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden border-t border-slate-900/[0.07] dark:border-white/[0.07]">
                 <AchievementListPanel
                   achievements={achievements}
                   unlockedCount={unlockedCount}
@@ -504,17 +584,21 @@ export const AchievementsView: React.FC = () => {
         )}
       </div>
 
-      {goldbergInspection && goldbergTargetGame && goldbergMode && (
+      {goldbergDialogOpen && goldbergInspection && goldbergTargetGame && (
         <GoldbergSetupDialog
           open
-          mode={goldbergMode}
           game={goldbergTargetGame}
           inspection={goldbergInspection}
           sourceDir={goldbergSourceDir}
           busy={goldbergBusy}
+          onOpenSettings={() => {
+            if (goldbergBusy) return;
+            setGoldbergDialogOpen(false);
+            openSettingsModal("preferences");
+          }}
           onCancel={() => {
             if (goldbergBusy) return;
-            setGoldbergMode(null);
+            setGoldbergDialogOpen(false);
             setGoldbergGameId(null);
             setGoldbergInspection(null);
           }}

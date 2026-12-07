@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Trophy } from "lucide-react";
+import { Award, CheckCircle2 } from "lucide-react";
 import { applyThemeToDocument, readSavedThemeMode } from "@/lib/theme";
 import type { AchievementUnlockNotice } from "@/types/models";
 
@@ -64,6 +64,12 @@ function playAchievementUnlockChime() {
 export const AchievementToastOverlay: React.FC = () => {
   const [notice, setNotice] = useState<AchievementUnlockNotice | null>(null);
   const [visible, setVisible] = useState(false);
+  const [imgError, setImgError] = useState(false);
+  const lastShownRef = useRef<{ key: string; at: number } | null>(null);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [notice?.iconUrl, notice?.achievementTitle]);
 
   useEffect(() => {
     // The toast window must be fully transparent so only the card is visible.
@@ -74,10 +80,24 @@ export const AchievementToastOverlay: React.FC = () => {
     let unlistenFn: (() => void) | null = null;
 
     // Rust emits this event when an achievement is unlocked or test-fired.
+    // Ignore the immediate 260ms cold-start repeat if already displayed cleanly.
     void listen<AchievementUnlockNotice>("show-achievement-toast", (event) => {
+      const payload = event.payload;
+      const key = `${payload.gameId}::${payload.achievementTitle}`;
+      const now = Date.now();
+      if (
+        lastShownRef.current &&
+        lastShownRef.current.key === key &&
+        now - lastShownRef.current.at < 1000
+      ) {
+        return;
+      }
+      lastShownRef.current = { key, at: now };
+
       // Re-read latest theme preference each time the toast pops up.
       applyThemeToDocument(readSavedThemeMode());
-      setNotice(event.payload);
+      setImgError(false);
+      setNotice(payload);
       setVisible(true);
       playAchievementUnlockChime();
       // Reset the auto-hide timer if another unlock arrives quickly.
@@ -97,45 +117,42 @@ export const AchievementToastOverlay: React.FC = () => {
 
   if (!notice) return null;
 
+  const showIcon = Boolean(notice.iconUrl.trim()) && !imgError;
+
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-transparent p-2.5">
       <div
-        className={`flex w-full items-center gap-3.5 rounded-2xl border border-white/95 bg-[#fbfcfd]/95 px-4 py-3 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.24)] backdrop-blur-xl transition-all duration-300 ease-out dark:border-white/[0.11] dark:bg-[#181b22]/96 dark:text-slate-100 dark:shadow-[0_16px_38px_rgba(0,0,0,0.65)] ${
+        className={`flex w-full items-center gap-3.5 rounded-2xl border border-slate-900/[0.08] bg-[#fbfcfd]/96 px-3.5 py-3 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.20)] backdrop-blur-xl transition-all duration-300 ease-out dark:border-white/[0.09] dark:bg-[#161921]/96 dark:text-slate-100 dark:shadow-[0_16px_38px_rgba(0,0,0,0.65)] ${
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "translate-y-3 scale-95 opacity-0"
         }`}
       >
-        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#f67665] to-[#e95242] text-white shadow-[0_6px_16px_rgba(239,90,74,0.38)]">
-          {notice.iconUrl ? (
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200/70 dark:bg-white/[0.07]">
+          {showIcon ? (
             <img
               src={notice.iconUrl}
               alt=""
+              onError={() => setImgError(true)}
               className="h-full w-full object-cover"
             />
           ) : (
-            <Trophy className="h-6 w-6" />
+            <Award className="h-5 w-5 text-amber-500" />
           )}
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-extrabold tracking-[0.14em] uppercase text-[#e45040] dark:text-[#ff7868]">
-              Achievement Unlocked
-            </span>
-            <span className="truncate text-[10px] font-semibold text-slate-400 dark:text-slate-500">
-              {notice.gameTitle}
-            </span>
-          </div>
-          <div className="mt-0.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">
+          <div className="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
             {notice.achievementTitle}
           </div>
           {notice.description && (
-            <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
               {notice.description}
             </div>
           )}
         </div>
+
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-400" />
       </div>
     </div>
   );

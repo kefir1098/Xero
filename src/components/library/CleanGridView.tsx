@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type { GameRecord } from "@/types/models";
 import { CoverCard } from "@/components/library/CoverCard";
@@ -19,11 +19,9 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
   const setFocusedIndex = useLibraryStore((s) => s.setFocusedIndex);
   const setGridColumns = useLibraryStore((s) => s.setGridColumns);
   const triggerLaunchWithEffect = useLibraryStore((s) => s.triggerLaunchWithEffect);
-  const launchingGameId = useLibraryStore((s) => s.launchingGameId);
   const openContextMenu = useLibraryStore((s) => s.openContextMenu);
   const closeContextMenu = useLibraryStore((s) => s.closeContextMenu);
 
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const focusedCardRef = useRef<HTMLDivElement | null>(null);
 
@@ -73,13 +71,10 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
       >
         {games.map((game, index) => {
           const isFocused = index === clampedFocus;
-          const showDisc = isFocused || hoveredId === game.id;
           return (
             <div
               key={game.id}
               ref={isFocused ? focusedCardRef : undefined}
-              onMouseEnter={() => setHoveredId(game.id)}
-              onMouseLeave={() => setHoveredId(null)}
               onClick={(e) => {
                 e.stopPropagation();
                 closeContextMenu();
@@ -97,11 +92,11 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
                 e.stopPropagation();
                 openContextMenu(e.clientX, e.clientY, game.id);
               }}
-              className="aurora-stage-3d group cursor-pointer pr-5"
+              className="aurora-stage-3d group cursor-pointer"
             >
               <div
                 style={{
-                  transform: `rotateY(${showDisc ? "14deg" : "16deg"}) rotateX(2deg)`,
+                  transform: `rotateY(${isFocused ? "14deg" : "16deg"}) rotateX(2deg)`,
                   transition: "transform 300ms cubic-bezier(0.16, 1, 0.3, 1)",
                 }}
                 className={`aurora-preserve-3d ${
@@ -112,14 +107,15 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
                   game={game}
                   isFocused={isFocused}
                   variant="case3d"
-                  showDisc={showDisc}
-                  isSpinningFast={launchingGameId === game.id}
+                  showDisc={false}
+                  hideDisc
                 />
               </div>
 
               <div className="mt-4 px-0.5 text-center">
                 <div
-                  className={`truncate text-xs font-bold tracking-wide uppercase transition-colors ${
+                  title={game.title}
+                  className={`line-clamp-2 min-h-[2rem] text-xs font-bold leading-4 tracking-wide uppercase transition-colors ${
                     isFocused
                       ? "text-[#e65040] dark:text-[#ff6e5e]"
                       : "text-[#2d323d] group-hover:text-black dark:text-[#e2e6ef] dark:group-hover:text-white"
@@ -127,7 +123,7 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
                 >
                   {game.title}
                 </div>
-                <div className="truncate text-[10px] font-semibold tracking-wider uppercase text-[#767f8f] dark:text-[#8892a4]">
+                <div className="mt-0.5 truncate text-[10px] font-semibold tracking-wider uppercase text-[#767f8f] dark:text-[#8892a4]">
                   {game.platform}
                 </div>
               </div>

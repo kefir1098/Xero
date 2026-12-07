@@ -31,8 +31,8 @@ export const AutoTrackingButton: React.FC<AutoTrackingButtonProps> = ({
       className={className}
       title={
         active
-          ? "Restore the original Steam API DLL from the .xero_backup"
-          : "Back up the original Steam API DLL and use your local Goldberg DLL"
+          ? "Restore the original Steam API DLL from .xero_backup in 1 click"
+          : "Back up the original steam_api(64).dll and use your local Goldberg folder"
       }
     >
       {busy ? (

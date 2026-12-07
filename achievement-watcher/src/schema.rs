@@ -162,6 +162,9 @@ impl SchemaResolver {
         }
 
         // Step 4: Legacy Steam Community achievements HTML fallback.
+        // Note: `fetch_steam_community_html` returns `Ok(vec![])` only when
+        // Steam explicitly reports no stats/achievements exist (e.g. Undertale);
+        // genuine HTTP or parse failures return `Err(...)`.
         match self.fetch_steam_community_html(app_id) {
             Ok(list) => {
                 if !list.is_empty() {
@@ -169,15 +172,8 @@ impl SchemaResolver {
                     if let Ok(mut guard) = self.memory_cache.lock() {
                         guard.insert(app_id, list.clone());
                     }
-                    Ok(list)
-                } else if let Some(err) = game_achievements_error {
-                    // Both modern and legacy sources produced no data and the
-                    // modern one actually failed: surface that error rather than
-                    // silently reporting "no achievements".
-                    Err(err)
-                } else {
-                    Ok(list)
                 }
+                Ok(list)
             }
             Err(html_err) => {
                 if let Some(prev_err) = game_achievements_error.or(api_error) {
@@ -698,6 +694,20 @@ fn steam_app_asset_url(app_id: u32, name: &str) -> String {
     )
 }
 
+fn is_no_achievements_steam_message(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    [
+        "no stats are available",
+        "no stats available",
+        "stats are not available",
+        "does not have any achievements",
+        "doesn't have any achievements",
+        "no achievements",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
 /// Parses Steam Community's `/stats/{app_id}/achievements/` HTML page using CSS selectors.
 ///
 /// - `.achieveRow`: individual achievement container
@@ -770,11 +780,15 @@ pub fn parse_steam_community_html(html: &str) -> Result<Vec<AchievementMetadata>
         // Distinguish an explicit Steam error page from a game that genuinely has 0 achievements.
         for err_node in document.select(&error_sel) {
             let txt = err_node.text().collect::<String>().trim().to_string();
-            if !txt.is_empty() {
-                return Err(SchemaError::Parse(format!(
-                    "Steam returned error page instead of achievements: {txt}"
-                )));
+            if txt.is_empty() {
+                continue;
             }
+            if is_no_achievements_steam_message(&txt) {
+                return Ok(Vec::new());
+            }
+            return Err(SchemaError::Parse(format!(
+                "Steam returned error page instead of achievements: {txt}"
+            )));
         }
     }
 
@@ -1049,6 +1063,22 @@ mod tests {
 
         let res = parse_steam_community_html(error_html);
         assert!(matches!(res, Err(SchemaError::Parse(_))));
+    }
+
+    #[test]
+    fn treats_steam_no_stats_available_message_as_empty_achievements() {
+        let html = r#"
+        <html><body>
+          <div id="message">
+            <h1>Notice</h1>
+            <p class="sectionText">No stats are available for this game.</p>
+          </div>
+        </body></html>
+        "#;
+
+        let list = parse_steam_community_html(html)
+            .expect("Steam 'No stats are available' should return an empty list instead of an error");
+        assert!(list.is_empty());
     }
 
     #[test]

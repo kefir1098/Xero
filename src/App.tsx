@@ -84,16 +84,11 @@ export const App: React.FC = () => {
     let unlistenDrop: (() => void) | null = null;
     let unlistenAch: (() => void) | null = null;
 
-    // Rust watcher: refresh counters and show an in-app toast.
+    // Rust watcher: refresh counters silently; the floating toast overlay shows the achievement.
     void onAchievementUnlocked((notice) => {
-      const store = useLibraryStore.getState();
       if (notice.gameId) {
-        void store.bootstrap();
+        void useLibraryStore.getState().bootstrap();
       }
-      store.showToast(
-        `Achievement Unlocked: ${notice.achievementTitle}`,
-        "success"
-      );
     })
       .then((fn) => {
         unlistenAch = fn;
@@ -167,6 +162,30 @@ export const App: React.FC = () => {
       if (unlistenAch) unlistenAch();
     };
   }, [bootstrap]);
+
+  // Reveal the native window only after initial mount + paint so WebView2 never
+  // flashes an unstyled white background before the theme/intro is painted.
+  useEffect(() => {
+    let shown = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    const reveal = () => {
+      if (shown) return;
+      shown = true;
+      void windowControls.show().catch(() => {});
+    };
+
+    const fallbackTimer = window.setTimeout(reveal, 120);
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(reveal);
+    });
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, []);
 
   // Derived on each render; the store getters read the latest state.
   const filteredGames = getFilteredGames();

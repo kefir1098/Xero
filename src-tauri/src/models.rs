@@ -209,6 +209,18 @@ pub struct WatcherStatus {
     pub watched_count: usize,
 }
 
+/// Result of validating a user-selected local Goldberg DLL directory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoldbergSourceValidation {
+    pub dir: String,
+    pub exists: bool,
+    pub valid: bool,
+    pub has_api32: bool,
+    pub has_api64: bool,
+    pub status_label: String,
+}
+
 /// One `steam_api(64).dll` found inside a game folder.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

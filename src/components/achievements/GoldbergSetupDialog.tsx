@@ -3,7 +3,7 @@ import {
   AlertTriangle,
   FolderOpen,
   Loader2,
-  RotateCcw,
+  Settings,
   ShieldCheck,
   Wand2,
   X,
@@ -13,30 +13,30 @@ import { Button, cn, Modal, MODAL_PANEL_CLASS } from "@/components/ui";
 import type { GameRecord, SteamApiInspection } from "@/types/models";
 
 const ANTI_CHEAT_WARNING =
-  "Nicht bei Spielen mit aktivem Anti-Cheat (z. B. Easy Anti-Cheat, BattlEye, VAC) oder Online-Modi aktivieren.";
+  "Do not enable for games with active anti-cheat (e.g. Easy Anti-Cheat, BattlEye, VAC) or online modes.";
 
 interface GoldbergSetupDialogProps {
   open: boolean;
-  mode: "enable" | "restore";
   game: GameRecord;
   inspection: SteamApiInspection;
   sourceDir: string;
   busy: boolean;
+  onOpenSettings: () => void;
   onCancel: () => void;
   onConfirm: (appId: string) => void;
 }
 
 /**
- * Explicit opt-in dialog for replacing a game's Steam API DLL with the user's
- * own Goldberg DLL. Also used as a confirmation step for restoring the backup.
+ * Explicit opt-in confirmation dialog for backing up a game's original
+ * `steam_api(64).dll` as `.xero_backup` and copying the user's local Goldberg DLL.
  */
 export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
   open,
-  mode,
   game,
   inspection,
   sourceDir,
   busy,
+  onOpenSettings,
   onCancel,
   onConfirm,
 }) => {
@@ -52,11 +52,14 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
 
   const trimmedAppId = appId.trim();
   const validAppId = /^\d+$/.test(trimmedAppId);
-  const missingSource =
-    mode === "enable" && inspection.dlls.some((dll) => !dll.sourceAvailable);
+  const hasBackupCollision = inspection.dlls.some((dll) => dll.backupExists);
+  const missingSource = inspection.dlls.some((dll) => !dll.sourceAvailable);
   const canConfirm =
     !busy &&
-    (mode === "restore" || (validAppId && !missingSource && Boolean(sourceDir.trim())));
+    validAppId &&
+    !missingSource &&
+    !hasBackupCollision &&
+    Boolean(sourceDir.trim());
 
   return (
     <Modal open onClose={busy ? () => {} : onCancel}>
@@ -66,88 +69,64 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           onClick={onCancel}
           disabled={busy}
           className="absolute top-4 right-4 h-8 w-8"
-          title="Abbrechen"
+          title="Cancel"
         >
           <X className="h-4 w-4" />
         </Button>
 
-        <div
-          className={cn(
-            "flex h-12 w-12 items-center justify-center rounded-2xl",
-            mode === "enable"
-              ? "bg-[#f06252]/12 text-[#eb5747]"
-              : "bg-amber-500/12 text-amber-600"
-          )}
-        >
-          {mode === "enable" ? (
-            <Wand2 className="h-6 w-6" />
-          ) : (
-            <RotateCcw className="h-6 w-6" />
-          )}
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f06252]/12 text-[#eb5747]">
+          <Wand2 className="h-6 w-6" />
         </div>
 
         <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
-          {mode === "enable"
-            ? "Enable Automatic Achievement Tracking?"
-            : "Restore the Original Steam API DLL?"}
+          Enable Goldberg Auto-Tracking?
         </h2>
 
         <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-          {mode === "enable" ? (
-            <>
-              Xero will back up the original DLL and copy your own Goldberg DLL
-              for <b>“{game.title}”</b>. The original is kept as{" "}
-              <code className="font-mono text-[11px]">.xero_backup</code> and can
-              be restored at any time.
-            </>
-          ) : (
-            <>
-              Xero will remove the copied Goldberg DLL and rename every{" "}
-              <code className="font-mono text-[11px]">.xero_backup</code> back to
-              its original name for <b>“{game.title}”</b>.
-            </>
-          )}
+          XERO will back up the original Steam API DLL for <b>“{game.title}”</b> as{" "}
+          <code className="font-mono text-[11px]">.xero_backup</code>, copy your
+          local Goldberg DLL, and create{" "}
+          <code className="font-mono text-[11px]">steam_settings/steam_appid.txt</code>.
+          You can restore the original state anytime in 1 click.
         </p>
 
-        {mode === "enable" ? (
-          <div className="mt-4 space-y-2">
-            <label className="text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              Steam App ID (ASCII digits)
-            </label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={appId}
-              disabled={busy}
-              onChange={(event) => setAppId(event.target.value.replace(/[^\d]/g, ""))}
-              placeholder="e.g. 480"
-              className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 font-mono text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100 dark:placeholder-slate-500"
-            />
-            {!validAppId && (
-              <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                Enter the numeric Steam App ID used by this game's Goldberg saves.
-              </p>
-            )}
-          </div>
-        ) : null}
+        <div className="mt-4 space-y-2">
+          <label className="text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+            Steam App ID (digits only)
+          </label>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={appId}
+            disabled={busy}
+            onChange={(event) => setAppId(event.target.value.replace(/[^\d]/g, ""))}
+            placeholder="e.g. 286690"
+            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 font-mono text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100 dark:placeholder-slate-500"
+          />
+          {!validAppId && (
+            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              Please enter the numeric Steam App ID for this game.
+            </p>
+          )}
+        </div>
 
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>{mode === "enable" ? "DLL Backup" : "Backups to restore"}</span>
+            <span>Original DLL Backup (.xero_backup)</span>
           </div>
           <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
             {inspection.dlls.map((dll) => (
               <div key={dll.path} className="min-w-0">
-                <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-300">
-                  {mode === "enable" ? dll.path : dll.backupPath}
+                <div className="truncate font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                  {dll.path}
                 </div>
-                <div className="truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                  → {mode === "enable" ? dll.backupPath : dll.path}
+                <div className="truncate font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
+                  → {dll.backupPath}
                 </div>
-                {mode === "enable" && dll.backupExists && (
+                {dll.backupExists && (
                   <div className="mt-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                    A backup already exists — Xero will refuse to overwrite it.
+                    Backup already exists — XERO never overwrites existing .xero_backup files.
                   </div>
                 )}
               </div>
@@ -155,28 +134,40 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           </div>
         </div>
 
-        {mode === "enable" ? (
-          <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
               <FolderOpen className="h-3.5 w-3.5 text-[#eb5747]" />
-              <span>Source DLLs</span>
+              <span>Local Source Folder</span>
             </div>
-            <div className="space-y-1 rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
-              {inspection.dlls.map((dll) => (
-                <div key={dll.path} className="min-w-0">
-                  <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-300">
-                    {dll.sourcePath || "No Goldberg folder selected"}
-                  </div>
-                  {!dll.sourceAvailable && (
-                    <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
-                      {dll.fileName} was not found in your Goldberg folder.
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#eb5747] hover:underline disabled:opacity-50"
+            >
+              <Settings className="h-3 w-3" />
+              <span>Change in Settings</span>
+            </button>
           </div>
-        ) : null}
+          <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
+            <div className="truncate font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+              {sourceDir || "No local Goldberg folder selected"}
+            </div>
+            {inspection.dlls.map((dll) => (
+              <div key={dll.path} className="min-w-0">
+                <div className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                  Source: {dll.sourcePath || dll.fileName}
+                </div>
+                {!dll.sourceAvailable && (
+                  <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                    {dll.fileName} is missing from the selected Goldberg folder.
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
 
         <div className="mt-4 flex gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3.5 dark:border-amber-500/35 dark:bg-amber-500/10">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -191,7 +182,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
             disabled={busy}
             className="px-5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
           >
-            Abbrechen
+            Cancel
           </Button>
 
           <Button
@@ -202,18 +193,10 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           >
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : mode === "enable" ? (
-              <Wand2 className="h-3.5 w-3.5" />
             ) : (
-              <RotateCcw className="h-3.5 w-3.5" />
+              <Wand2 className="h-3.5 w-3.5" />
             )}
-            <span>
-              {busy
-                ? "Working..."
-                : mode === "enable"
-                  ? "Aktivieren"
-                  : "Wiederherstellen"}
-            </span>
+            <span>{busy ? "Enabling..." : "Enable"}</span>
           </Button>
         </div>
       </div>

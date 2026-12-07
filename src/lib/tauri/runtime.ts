@@ -19,7 +19,7 @@ export function isTauriRuntime(): boolean {
 export function assertTauri(): void {
   if (!isTauriRuntime()) {
     throw new Error(
-      "Aurora Desk must be launched as a native desktop window via 'npm run tauri dev' or aurora-desk.exe."
+      "XERO must be launched as a native desktop window via 'npm run tauri dev' or aurora-desk.exe."
     );
   }
 }

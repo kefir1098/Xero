@@ -1,6 +1,5 @@
 import React from "react";
 import { FolderSearch, Plus, Upload } from "lucide-react";
-import { Button } from "@/components/ui";
 import { useLibraryStore } from "@/store/useLibraryStore";
 
 interface EmptyLibraryStateProps {
@@ -21,29 +20,56 @@ export const EmptyLibraryState: React.FC<EmptyLibraryStateProps> = ({
   const openSettingsModal = useLibraryStore((s) => s.openSettingsModal);
   const setActiveTab = useLibraryStore((s) => s.setActiveTab);
   const setSearchQuery = useLibraryStore((s) => s.setSearchQuery);
+  const activeTabId = useLibraryStore((s) => s.activeTabId);
+  const searchQuery = useLibraryStore((s) => s.searchQuery);
 
-  // Case 1: the library has games, but the current filter/search hides them.
+  // Case 1: the library has games, but search or an empty category hides them.
   if (hasTotalGames) {
+    const hasSearch = searchQuery.trim().length > 0;
+    const isEmulatorsTab = activeTabId === "emulators";
+
+    let title = "No Games in This Category";
+    let subtitle = "No titles are in this category yet.";
+    let actionLabel = "Show All Games";
+    let onAction = () => {
+      setActiveTab("all");
+    };
+
+    if (hasSearch) {
+      title = "No Matching Titles";
+      subtitle = "No games match your search query.";
+      actionLabel = "Clear Search";
+      onAction = () => {
+        setSearchQuery("");
+      };
+    } else if (isEmulatorsTab) {
+      title = "No Emulator Games Yet";
+      subtitle = "Add an emulator or scan a ROM folder to see titles here.";
+      actionLabel = "Scan ROM Folder";
+      onAction = () => {
+        openSettingsModal("folders");
+      };
+    } else if (activeTabId === "favorites") {
+      title = "No Favorite Games Yet";
+    } else if (activeTabId === "recent") {
+      title = "No Recently Played Games";
+    }
+
     return (
       <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-6 text-center">
-        <div className="max-w-md rounded-3xl border border-white bg-white/85 p-8 shadow-[0_20px_50px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-white/[0.09] dark:bg-[#181b22]/90 dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
-          <h2 className="text-lg font-extrabold uppercase tracking-wide text-slate-800 dark:text-slate-100">
-            No Matching Titles
-          </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            No games match the active category tab or search query.
-          </p>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setActiveTab("all");
-              setSearchQuery("");
-            }}
-            className="mt-5 px-6 py-2 shadow-[0_8px_20px_rgba(239,90,74,0.32)]"
-          >
-            Show All Games
-          </Button>
-        </div>
+        <h2 className="text-sm font-bold tracking-[0.16em] uppercase text-slate-800 dark:text-slate-100">
+          {title}
+        </h2>
+        <p className="mt-2 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+          {subtitle}
+        </p>
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-5 rounded-full border border-slate-900/12 bg-white/75 px-5 py-2 text-[11px] font-bold tracking-[0.12em] uppercase text-slate-800 transition hover:bg-white dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.11]"
+        >
+          {actionLabel}
+        </button>
       </div>
     );
   }
@@ -60,7 +86,7 @@ export const EmptyLibraryState: React.FC<EmptyLibraryStateProps> = ({
             Build Your Game Shelf
           </h1>
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-            Add your local Windows PC games or point Aurora Desk to your emulator ROM folders to populate your console carousel.
+            Add your local Windows PC games or point XERO to your emulator ROM folders to populate your console carousel.
           </p>
         </div>
 

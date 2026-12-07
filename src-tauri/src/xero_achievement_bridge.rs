@@ -70,7 +70,8 @@ impl XeroAchievementBridge {
                     total_count: ev.total_count as i64,
                 };
 
-                // Sync real unlock into SQLite so shelf counters & Achievements Hub update live.
+                // Sync real unlock into SQLite and always enrich notice from stored schema metadata
+                // (even when `AchievementsSynced` already marked the row unlocked milliseconds earlier).
                 if !ev.is_test && !base_game_id.is_empty() {
                     if let Ok(conn) = db_for_events.lock() {
                         let parsed_one = [ParsedAchievement {
@@ -88,8 +89,26 @@ impl XeroAchievementBridge {
                             if let Some(first) = notices.into_iter().next() {
                                 notice = first;
                             } else {
+                                notice.game_title = updated_game.title.clone();
                                 notice.unlocked_count = updated_game.achievements_unlocked;
                                 notice.total_count = updated_game.achievements_total;
+                            }
+                        }
+
+                        if let Ok(Some(stored)) = db::find_game_achievement_metadata(
+                            &conn,
+                            &base_game_id,
+                            &ev.api_name,
+                            &ev.title,
+                        ) {
+                            if !stored.title.trim().is_empty() {
+                                notice.achievement_title = stored.title;
+                            }
+                            if !stored.description.trim().is_empty() {
+                                notice.description = stored.description;
+                            }
+                            if !stored.icon_url.trim().is_empty() {
+                                notice.icon_url = stored.icon_url;
                             }
                         }
                     }
@@ -117,28 +136,43 @@ impl XeroAchievementBridge {
             }
         });
 
-        // Pre-register any games that already point to an offline achievement file.
-        if let Ok(conn) = db.lock() {
+        // Pre-register any games that already point to an offline achievement file
+        // (including both Goldberg/GSE save locations when Goldberg tracking is active).
+        let bridge = Self {
+            watcher,
+            db,
+            schema_cache_dir,
+        };
+
+        if let Ok(conn) = bridge.db.lock() {
             if let Ok(games) = db::list_games(&conn) {
                 for game in &games {
-                    if let Some(target) = target_from_game(game) {
-                        watcher.add_watch_path(target);
-                    }
+                    bridge.register_game(game);
                 }
             }
         }
 
-        watcher.start();
-
-        Self {
-            watcher,
-            db,
-            schema_cache_dir,
-        }
+        bridge.watcher.start();
+        bridge
     }
 
-    /// Registers or refreshes a game's achievement watch target in the standalone module.
+    /// Registers or refreshes a game's achievement watch target(s) in the standalone module.
     pub fn register_game(&self, game: &GameRecord) {
+        if crate::goldberg_setup::is_goldberg_save_path(&game.achievement_file_path) {
+            if let Some(app_id) = crate::goldberg_setup::app_id_from_save_path(
+                &game.achievement_file_path,
+            )
+            .and_then(|id| id.parse::<u32>().ok())
+            {
+                let save_paths =
+                    crate::goldberg_setup::goldberg_save_paths(&app_id.to_string());
+                if !save_paths.is_empty() {
+                    self.register_goldberg_sources(game, app_id, &save_paths);
+                    return;
+                }
+            }
+        }
+
         if let Some(target) = target_from_game(game) {
             self.watcher.add_watch_path(target);
         }
@@ -422,30 +456,32 @@ impl XeroAchievementBridge {
             });
         }
 
-        // Auto-create a human-editable tracking file next to the watcher cache
-        // and use it as the game's watch target. Storing it as the bundle's
-        // file_path persists it on the game record, so `store_bundle`'s
-        // `register_game` -> `add_watch_path` wires it up without the user
-        // having to click "LOAD FILE".
-        let tracking_path = match ensure_local_achievement_file(
-            &self.schema_cache_dir,
-            &target_game.title,
-            &schema_items,
-        ) {
-            Ok(path) => {
-                let display = strip_verbatim_prefix(&path);
-                eprintln!(
-                    "[achievement-watcher] Local achievement file for \"{}\": {}",
-                    target_game.title, display
-                );
-                display
-            }
-            Err(err) => {
-                eprintln!(
-                    "[achievement-watcher] Could not create local achievement file for \"{}\": {err}",
-                    target_game.title
-                );
-                steam_cache_path
+        // Preserve an active Goldberg/GSE watch path if already configured on the game;
+        // otherwise auto-create a human-editable tracking file next to the watcher cache.
+        let existing_trimmed = target_game.achievement_file_path.trim();
+        let tracking_path = if crate::goldberg_setup::is_goldberg_save_path(existing_trimmed) {
+            existing_trimmed.to_string()
+        } else {
+            match ensure_local_achievement_file(
+                &self.schema_cache_dir,
+                &target_game.title,
+                &schema_items,
+            ) {
+                Ok(path) => {
+                    let display = strip_verbatim_prefix(&path);
+                    eprintln!(
+                        "[achievement-watcher] Local achievement file for \"{}\": {}",
+                        target_game.title, display
+                    );
+                    display
+                }
+                Err(err) => {
+                    eprintln!(
+                        "[achievement-watcher] Could not create local achievement file for \"{}\": {err}",
+                        target_game.title
+                    );
+                    steam_cache_path
+                }
             }
         };
 
@@ -494,7 +530,11 @@ fn target_from_game(game: &GameRecord) -> Option<WatchTarget> {
     }
 
     let steam_app_id = detect_local_steam_app_id(&game.executable_path)
-        .and_then(|(app_id, _)| app_id.parse::<u32>().ok());
+        .and_then(|(app_id, _)| app_id.parse::<u32>().ok())
+        .or_else(|| {
+            crate::goldberg_setup::app_id_from_save_path(raw_path)
+                .and_then(|id| id.parse::<u32>().ok())
+        });
 
     Some(WatchTarget {
         id: game.id.clone(),

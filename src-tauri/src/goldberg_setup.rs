@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 use crate::assets::strip_verbatim_prefix;
-use crate::models::{SteamApiDllInfo, SteamApiInspection};
+use crate::models::{GoldbergSourceValidation, SteamApiDllInfo, SteamApiInspection};
 
 pub const STEAM_API_DLL: &str = "steam_api.dll";
 pub const STEAM_API64_DLL: &str = "steam_api64.dll";
@@ -86,6 +86,48 @@ struct DllSwapPlan {
 // Public API
 // ---------------------------------------------------------------------------
 
+/// Validates a user-chosen local Goldberg DLL directory without modifying files.
+///
+/// Rejects empty paths, UNC shares, missing folders, and symlinked folders/DLLs,
+/// and reports which `steam_api(64).dll` flavours are ready.
+pub fn validate_goldberg_source_dir(dir: &Path) -> GoldbergSourceValidation {
+    let raw = dir.to_string_lossy();
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || is_unc(trimmed) {
+        return GoldbergSourceValidation {
+            dir: trimmed.to_string(),
+            exists: false,
+            valid: false,
+            has_api32: false,
+            has_api64: false,
+            status_label: "No steam_api DLL found".to_string(),
+        };
+    }
+
+    let check_path = Path::new(trimmed);
+    let exists = is_local_dir_no_symlink(check_path);
+    let has_api32 = exists && is_regular_file_no_symlink(&check_path.join(STEAM_API_DLL));
+    let has_api64 = exists && is_regular_file_no_symlink(&check_path.join(STEAM_API64_DLL));
+    let valid = has_api32 || has_api64;
+
+    let status_label = match (has_api32, has_api64) {
+        (true, true) => "Ready (32-bit & 64-bit)",
+        (false, true) => "Ready (64-bit only)",
+        (true, false) => "Ready (32-bit only)",
+        (false, false) => "No steam_api DLL found",
+    }
+    .to_string();
+
+    GoldbergSourceValidation {
+        dir: display_path(check_path),
+        exists,
+        valid,
+        has_api32,
+        has_api64,
+        status_label,
+    }
+}
+
 /// Read-only inspection of a game folder and the configured Goldberg source.
 ///
 /// Returns every `steam_api(64).dll` up to three levels deep, whether a Xero
@@ -96,22 +138,44 @@ pub fn inspect_game_steam_api(
 ) -> Result<SteamApiInspection, String> {
     validate_local_dir(game_dir, "Game folder")?;
 
-    let dlls = find_steam_api_dlls(game_dir)?;
+    let mut dlls = find_steam_api_dlls(game_dir)?;
     let backups = find_backups(game_dir);
     let is_active = backups.iter().any(|backup| is_steam_api_backup(backup));
+
+    // Ensure an orphaned `steam_api(64).dll.xero_backup` (e.g. if AV removed the
+    // copied DLL) still surfaces in `dlls` so 1-click restore remains available.
+    for backup in &backups {
+        let Some(original) = original_from_backup(backup) else {
+            continue;
+        };
+        let Some(name) = original.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Some(kind) = classify_dll_name(name) else {
+            continue;
+        };
+        if !dlls.iter().any(|existing| same_path(&existing.path, &original)) {
+            dlls.push(FoundSteamApi {
+                path: original,
+                kind,
+            });
+        }
+    }
 
     let source_dir = goldberg_source_dir
         .map(Path::to_path_buf)
         .filter(|path| !path.as_os_str().is_empty());
-    let source_is_usable = source_dir
+    let source_validation = source_dir
         .as_deref()
-        .map(|path| !is_unc(&path.to_string_lossy()) && path.is_dir())
+        .map(validate_goldberg_source_dir);
+    let source_api32 = source_validation
+        .as_ref()
+        .map(|v| v.has_api32)
         .unwrap_or(false);
-
-    let source_api32 =
-        source_is_usable && source_dir.as_deref().map(|d| d.join(STEAM_API_DLL).is_file()).unwrap_or(false);
-    let source_api64 =
-        source_is_usable && source_dir.as_deref().map(|d| d.join(STEAM_API64_DLL).is_file()).unwrap_or(false);
+    let source_api64 = source_validation
+        .as_ref()
+        .map(|v| v.has_api64)
+        .unwrap_or(false);
 
     let dll_infos = dlls
         .iter()
@@ -125,7 +189,7 @@ pub fn inspect_game_steam_api(
                 path: display_path(&dll.path),
                 file_name: dll.kind.file_name().to_string(),
                 backup_path: display_path(&backup),
-                backup_exists: backup.is_file(),
+                backup_exists: is_regular_file_no_symlink(&backup),
                 source_path: source,
                 source_available: match dll.kind {
                     SteamApiKind::Api32 => source_api32,
@@ -134,6 +198,8 @@ pub fn inspect_game_steam_api(
             }
         })
         .collect();
+
+    let detected_app_id = detect_app_id_in_game_dir(game_dir, &dlls).unwrap_or_default();
 
     Ok(SteamApiInspection {
         game_dir: display_path(game_dir),
@@ -145,7 +211,7 @@ pub fn inspect_game_steam_api(
             .unwrap_or_default(),
         source_api32,
         source_api64,
-        app_id: String::new(),
+        app_id: detected_app_id,
     })
 }
 
@@ -235,8 +301,12 @@ pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutc
 
     let mut removed_app_id_file = false;
     for dir in &candidate_dirs {
-        let app_id_file = dir.join("steam_settings").join("steam_appid.txt");
-        if !app_id_file.is_file() {
+        let steam_settings_dir = dir.join("steam_settings");
+        if is_symlink(&steam_settings_dir) {
+            continue;
+        }
+        let app_id_file = steam_settings_dir.join("steam_appid.txt");
+        if !is_regular_file_no_symlink(&app_id_file) {
             continue;
         }
         if backed_up_app_ids
@@ -247,6 +317,8 @@ pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutc
         }
         if fs::remove_file(&app_id_file).is_ok() {
             removed_app_id_file = true;
+            // Remove `steam_settings` only if it is now completely empty.
+            let _ = fs::remove_dir(&steam_settings_dir);
         }
     }
 
@@ -330,7 +402,7 @@ fn enable_goldberg_setup_in(
         // Protect the original first: an existing backup always wins, even if
         // the configured source is currently incomplete.
         let backup = backup_path(&dll.path);
-        if backup.exists() {
+        if path_lexists(&backup) {
             return Err(format!(
                 "Refusing to overwrite existing backup: {}",
                 display_path(&backup)
@@ -338,7 +410,13 @@ fn enable_goldberg_setup_in(
         }
 
         let source = goldberg_source_dir.join(dll.kind.file_name());
-        if !source.is_file() {
+        if is_symlink(&source) {
+            return Err(format!(
+                "Refusing to follow symlinked source DLL: {}",
+                display_path(&source)
+            ));
+        }
+        if !is_regular_file_no_symlink(&source) {
             return Err(format!(
                 "The Goldberg source folder is missing {}.",
                 dll.kind.file_name()
@@ -358,14 +436,27 @@ fn enable_goldberg_setup_in(
 
     // `steam_settings/steam_appid.txt` goes next to every DLL (where Goldberg
     // looks, including `bin/` and `Engine/Binaries/...`) and in the game root.
-    // Pre-flight backup collisions before creating or writing anything.
+    // Pre-flight backup collisions and symlinks before creating or writing anything.
     let mut app_id_files: Vec<PathBuf> = Vec::new();
     for dir in std::iter::once(game_dir.to_path_buf()).chain(
         found
             .iter()
             .filter_map(|dll| dll.path.parent().map(Path::to_path_buf)),
     ) {
-        let file = dir.join("steam_settings").join("steam_appid.txt");
+        let settings_dir = dir.join("steam_settings");
+        if is_symlink(&settings_dir) {
+            return Err(format!(
+                "Refusing to follow symlinked steam_settings folder: {}",
+                display_path(&settings_dir)
+            ));
+        }
+        let file = settings_dir.join("steam_appid.txt");
+        if is_symlink(&file) {
+            return Err(format!(
+                "Refusing to follow symlinked steam_appid.txt: {}",
+                display_path(&file)
+            ));
+        }
         if app_id_files
             .iter()
             .any(|existing| same_path(existing, &file))
@@ -373,7 +464,7 @@ fn enable_goldberg_setup_in(
             continue;
         }
         let backup = backup_path(&file);
-        if backup.exists() {
+        if path_lexists(&backup) {
             return Err(format!(
                 "Refusing to overwrite existing backup: {}",
                 display_path(&backup)
@@ -388,7 +479,7 @@ fn enable_goldberg_setup_in(
             fs::create_dir_all(parent)
                 .map_err(|e| format!("Failed to create steam_settings folder: {e}"))?;
         }
-        if file.is_file() {
+        if is_regular_file_no_symlink(file) {
             fs::copy(file, backup_path(file))
                 .map_err(|e| format!("Failed to back up steam_appid.txt: {e}"))?;
         }
@@ -489,13 +580,73 @@ fn validate_local_dir(path: &Path, label: &str) -> Result<(), String> {
             "{label} must be a local path (UNC paths are not allowed)."
         ));
     }
-    if !path.is_dir() {
+    let meta = fs::symlink_metadata(path).map_err(|_| {
+        format!(
+            "{label} does not exist or is not a folder: {}",
+            path.display()
+        )
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(format!("{label} must not be a symlink: {}", path.display()));
+    }
+    if !meta.is_dir() {
         return Err(format!(
             "{label} does not exist or is not a folder: {}",
             path.display()
         ));
     }
     Ok(())
+}
+
+fn is_local_dir_no_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| !meta.file_type().is_symlink() && meta.is_dir())
+        .unwrap_or(false)
+}
+
+fn is_regular_file_no_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| !meta.file_type().is_symlink() && meta.is_file())
+        .unwrap_or(false)
+}
+
+fn is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| meta.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
+fn path_lexists(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
+fn detect_app_id_in_game_dir(game_dir: &Path, dlls: &[FoundSteamApi]) -> Option<String> {
+    let mut dirs = vec![game_dir.to_path_buf()];
+    for dll in dlls {
+        if let Some(parent) = dll.path.parent() {
+            if !dirs.iter().any(|existing| same_path(existing, parent)) {
+                dirs.push(parent.to_path_buf());
+            }
+        }
+    }
+
+    for dir in dirs {
+        for candidate in [
+            dir.join("steam_settings").join("steam_appid.txt"),
+            dir.join("steam_appid.txt"),
+        ] {
+            if is_symlink(&dir.join("steam_settings")) || !is_regular_file_no_symlink(&candidate) {
+                continue;
+            }
+            if let Ok(raw) = fs::read_to_string(&candidate) {
+                if let Ok(valid) = validate_app_id(&raw) {
+                    return Some(valid.to_string());
+                }
+            }
+        }
+    }
+
+    None
 }
 
 /// Rejects `\\server\share` and `\\?\UNC\...` while allowing verbatim local
@@ -629,6 +780,7 @@ mod tests {
     use super::{
         app_id_from_save_path, enable_goldberg_setup_in, goldberg_save_paths_in,
         inspect_game_steam_api, is_goldberg_save_path, restore_original_steam_api,
+        validate_goldberg_source_dir,
     };
 
     fn temp_dir(label: &str) -> PathBuf {
@@ -655,6 +807,65 @@ mod tests {
     }
 
     #[test]
+    fn validates_goldberg_source_directory_variants() {
+        let root = temp_dir("validate_source");
+
+        // 1. Empty folder -> No steam_api DLL found
+        let empty = root.join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        let res = validate_goldberg_source_dir(&empty);
+        assert!(res.exists);
+        assert!(!res.valid);
+        assert!(!res.has_api32);
+        assert!(!res.has_api64);
+        assert_eq!(res.status_label, "No steam_api DLL found");
+
+        // 2. Only 64-bit DLL -> Ready (64-bit only)
+        let only64 = root.join("only64");
+        fs::create_dir_all(&only64).unwrap();
+        write(&only64.join("steam_api64.dll"), "DLL64");
+        let res = validate_goldberg_source_dir(&only64);
+        assert!(res.valid);
+        assert!(!res.has_api32);
+        assert!(res.has_api64);
+        assert_eq!(res.status_label, "Ready (64-bit only)");
+
+        // 3. Only 32-bit DLL -> Ready (32-bit only)
+        let only32 = root.join("only32");
+        fs::create_dir_all(&only32).unwrap();
+        write(&only32.join("steam_api.dll"), "DLL32");
+        let res = validate_goldberg_source_dir(&only32);
+        assert!(res.valid);
+        assert!(res.has_api32);
+        assert!(!res.has_api64);
+        assert_eq!(res.status_label, "Ready (32-bit only)");
+
+        // 4. Both 32-bit & 64-bit DLLs -> Ready (32-bit & 64-bit)
+        let both = root.join("both");
+        fs::create_dir_all(&both).unwrap();
+        write(&both.join("steam_api.dll"), "DLL32");
+        write(&both.join("steam_api64.dll"), "DLL64");
+        let res = validate_goldberg_source_dir(&both);
+        assert!(res.valid);
+        assert!(res.has_api32);
+        assert!(res.has_api64);
+        assert_eq!(res.status_label, "Ready (32-bit & 64-bit)");
+
+        // 5. Missing or UNC directory -> invalid
+        let missing = validate_goldberg_source_dir(&root.join("does_not_exist"));
+        assert!(!missing.exists);
+        assert!(!missing.valid);
+        assert_eq!(missing.status_label, "No steam_api DLL found");
+
+        let unc = validate_goldberg_source_dir(Path::new(r"\\server\share\goldberg"));
+        assert!(!unc.exists);
+        assert!(!unc.valid);
+        assert_eq!(unc.status_label, "No steam_api DLL found");
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn detects_dll_and_aborts_without_one() {
         let root = temp_dir("detect");
         let game = root.join("game");
@@ -663,6 +874,16 @@ mod tests {
         fs::create_dir_all(&source).unwrap();
 
         write(&game.join("bin").join("steam_api64.dll"), "ORIGINAL");
+        // Depth 4 (> MAX_SEARCH_DEPTH = 3) must be ignored.
+        write(
+            &game
+                .join("a")
+                .join("b")
+                .join("c")
+                .join("d")
+                .join("steam_api.dll"),
+            "TOO-DEEP",
+        );
         write(&source.join("steam_api64.dll"), "GOLDBERG");
 
         let inspection = inspect_game_steam_api(&game, Some(&source)).unwrap();
@@ -860,6 +1081,38 @@ mod tests {
         let outcome = restore_original_steam_api(&game).unwrap();
         assert!(outcome.removed_app_id_file);
         assert!(!app_id_file.exists());
+        assert!(!game.join("steam_settings").exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn restore_recovers_orphaned_backup_and_inspect_reads_app_id() {
+        let root = temp_dir("orphan_restore");
+        let game = root.join("game");
+        let source = root.join("source");
+        let appdata = root.join("appdata");
+        fs::create_dir_all(&game).unwrap();
+        fs::create_dir_all(&source).unwrap();
+
+        let dll = game.join("steam_api64.dll");
+        write(&dll, "ORIGINAL");
+        write(&source.join("steam_api64.dll"), "GOLDBERG");
+
+        enable_goldberg_setup_in(&game, "286690", &source, Some(&appdata)).unwrap();
+
+        // Simulate external removal of the copied Goldberg DLL while .xero_backup survives.
+        fs::remove_file(&dll).unwrap();
+
+        let inspection = inspect_game_steam_api(&game, Some(&source)).unwrap();
+        assert!(inspection.is_active);
+        assert_eq!(inspection.dlls.len(), 1);
+        assert!(inspection.dlls[0].backup_exists);
+        assert_eq!(inspection.app_id, "286690");
+
+        let outcome = restore_original_steam_api(&game).unwrap();
+        assert_eq!(outcome.restored_paths, vec![dll.clone()]);
+        assert_eq!(read(&dll), "ORIGINAL");
 
         let _ = fs::remove_dir_all(&root);
     }

@@ -159,6 +159,74 @@ pub fn set_game_achievement_file_path(
     get_game_by_id(conn, game_id)
 }
 
+/// Normalizes an achievement identifier or title to lowercase ASCII alphanumerics
+/// so minor formatting differences (e.g. `ACH_FOO_BAR` vs `Foo Bar`) still match.
+fn normalize_achievement_key(raw: &str) -> String {
+    raw.trim()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// Finds a stored achievement row by `api_name`, `title`, cross-match, or
+/// normalized alphanumeric key so live unlock notifications always get the
+/// rich icon, title, and description saved in SQLite.
+pub fn find_game_achievement_metadata(
+    conn: &Connection,
+    game_id: &str,
+    api_name: &str,
+    title: &str,
+) -> Result<Option<AchievementItem>, String> {
+    let items = list_game_achievements(conn, game_id)?;
+    let api_lower = api_name.trim().to_ascii_lowercase();
+    let title_lower = title.trim().to_ascii_lowercase();
+
+    if !api_lower.is_empty() {
+        if let Some(found) = items
+            .iter()
+            .find(|item| !item.api_name.trim().is_empty() && item.api_name.trim().eq_ignore_ascii_case(&api_lower))
+        {
+            return Ok(Some(found.clone()));
+        }
+    }
+
+    if !title_lower.is_empty() {
+        if let Some(found) = items
+            .iter()
+            .find(|item| !item.title.trim().is_empty() && item.title.trim().eq_ignore_ascii_case(&title_lower))
+        {
+            return Ok(Some(found.clone()));
+        }
+    }
+
+    if !api_lower.is_empty() || !title_lower.is_empty() {
+        if let Some(found) = items.iter().find(|item| {
+            (!api_lower.is_empty() && item.title.trim().eq_ignore_ascii_case(&api_lower))
+                || (!title_lower.is_empty() && item.api_name.trim().eq_ignore_ascii_case(&title_lower))
+        }) {
+            return Ok(Some(found.clone()));
+        }
+    }
+
+    let api_norm = normalize_achievement_key(api_name);
+    let title_norm = normalize_achievement_key(title);
+    if !api_norm.is_empty() || !title_norm.is_empty() {
+        if let Some(found) = items.iter().find(|item| {
+            let item_api_norm = normalize_achievement_key(&item.api_name);
+            let item_title_norm = normalize_achievement_key(&item.title);
+            (!api_norm.is_empty()
+                && (item_api_norm == api_norm || item_title_norm == api_norm))
+                || (!title_norm.is_empty()
+                    && (item_title_norm == title_norm || item_api_norm == title_norm))
+        }) {
+            return Ok(Some(found.clone()));
+        }
+    }
+
+    Ok(None)
+}
+
 /// Compares newly parsed file unlocks against existing SQLite `game_achievements`,
 /// persists newly unlocked items, and returns notification payloads for each newly unlocked achievement.
 pub fn sync_watched_unlocks(
@@ -211,19 +279,31 @@ pub fn sync_watched_unlocks(
         )
         .map_err(|e| e.to_string())?;
     } else {
-        // Diff unlocked flags by api_name or normalized title
+        // Diff unlocked flags by api_name, title, or normalized alphanumeric key
         let unlocked_keys: HashSet<String> = parsed
             .iter()
             .filter(|a| a.unlocked)
-            .flat_map(|a| [a.api_name.to_lowercase(), a.title.to_lowercase()])
+            .flat_map(|a| {
+                [
+                    a.api_name.trim().to_lowercase(),
+                    a.title.trim().to_lowercase(),
+                    normalize_achievement_key(&a.api_name),
+                    normalize_achievement_key(&a.title),
+                ]
+            })
+            .filter(|k| !k.is_empty())
             .collect();
 
         for item in &existing {
             if item.unlocked {
                 continue;
             }
-            if unlocked_keys.contains(&item.api_name.to_lowercase())
-                || unlocked_keys.contains(&item.title.to_lowercase())
+            let item_api_norm = normalize_achievement_key(&item.api_name);
+            let item_title_norm = normalize_achievement_key(&item.title);
+            if unlocked_keys.contains(&item.api_name.trim().to_lowercase())
+                || unlocked_keys.contains(&item.title.trim().to_lowercase())
+                || (!item_api_norm.is_empty() && unlocked_keys.contains(&item_api_norm))
+                || (!item_title_norm.is_empty() && unlocked_keys.contains(&item_title_norm))
             {
                 conn.execute(
                     "UPDATE game_achievements SET unlocked = 1, unlocked_at = ?2 WHERE id = ?1",

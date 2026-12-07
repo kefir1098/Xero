@@ -196,7 +196,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
       )}
 
       {/* 3D stage: each card is positioned/sized by its distance from center. */}
-      <div className="aurora-preserve-3d relative h-[360px] w-full md:h-[400px] 2xl:h-[455px]">
+      <div className="aurora-preserve-3d relative h-[360px] w-full [--spread-first:285px] [--spread-step:216px] md:h-[400px] md:[--spread-first:314px] md:[--spread-step:238px] 2xl:h-[455px] 2xl:[--spread-first:364px] 2xl:[--spread-step:274px]">
         {visibleItems.map(({ game, index }) => {
           const offset = index - animatedPos;
           const absOffset = Math.abs(offset);
@@ -209,13 +209,12 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
           const showDisc = isFocused && absOffset < 0.42;
           const isLaunching = launchingGameId === game.id;
 
-          // Horizontal spread: use the exact same distance on both sides so the
-          // shelf mirrors evenly around the focused card (the left side used to
-          // be 46px tighter, which made it look edge-to-edge).
+          // Horizontal spread scales responsively with card width (`--spread-*`)
+          // so 2xl/fullscreen cases keep the same disc breathing room as windowed.
           const spreadSign = offset >= 0 ? 1 : -1;
           const pull = Math.min(1, absOffset);
-          const tx =
-            spreadSign * (pull * 314 + Math.max(0, absOffset - 1) * 238);
+          const firstFactor = (spreadSign * pull).toFixed(4);
+          const stepFactor = (spreadSign * Math.max(0, absOffset - 1)).toFixed(4);
 
           const ty = -focusBell * 6;
           // Focused card sits centered at Z = 0, scale = 1.0, and +14° showcase angle so the 3D spine & disc read cleanly.
@@ -248,11 +247,9 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
               style={{
                 left: "50%",
                 top: "50%",
-                transform: `translate3d(calc(-50% + ${tx.toFixed(
+                transform: `translate3d(calc(-50% + var(--spread-first) * ${firstFactor} + var(--spread-step) * ${stepFactor}), calc(-50% + ${ty.toFixed(
                   1
-                )}px), calc(-50% + ${ty.toFixed(1)}px), ${tz.toFixed(
-                  1
-                )}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(
+                )}px), ${tz.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(
                   2
                 )}deg) scale(${scale.toFixed(3)})`,
                 opacity,

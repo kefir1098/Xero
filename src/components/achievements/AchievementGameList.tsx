@@ -1,4 +1,5 @@
 import React from "react";
+import { RefreshCw } from "lucide-react";
 
 import { CoverCard } from "@/components/library/CoverCard";
 import type { GameRecord } from "@/types/models";
@@ -7,6 +8,13 @@ interface AchievementGameListProps {
   games: GameRecord[];
   selectedGameId: string | null;
   onSelect: (gameId: string) => void;
+  totalUnlockedAll?: number;
+  totalPossibleAll?: number;
+  unloadedCount: number;
+  syncingAll: boolean;
+  syncProgress: { current: number; total: number } | null;
+  disabled?: boolean;
+  onSyncAll: () => void;
 }
 
 /**
@@ -18,11 +26,46 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
   games,
   selectedGameId,
   onSelect,
+  totalUnlockedAll = 0,
+  totalPossibleAll = 0,
+  unloadedCount,
+  syncingAll,
+  syncProgress,
+  disabled = false,
+  onSyncAll,
 }) => {
   return (
     <aside className="flex min-h-0 w-full shrink-0 flex-col lg:w-[265px] lg:border-r lg:border-slate-900/[0.06] lg:pr-5 xl:w-[285px] dark:lg:border-white/[0.07]">
-      <div className="px-2 pb-2.5 text-[11px] font-bold tracking-[0.14em] uppercase text-slate-400 dark:text-slate-500">
-        Library ({games.length})
+      <div className="flex items-center justify-between gap-2 px-2 pb-2.5">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] uppercase text-slate-400 dark:text-slate-500">
+          <span>Library ({games.length})</span>
+          {totalPossibleAll > 0 && (
+            <span className="truncate font-semibold tabular-nums text-slate-400/80 dark:text-slate-500">
+              · {totalUnlockedAll}/{totalPossibleAll}
+            </span>
+          )}
+        </div>
+
+        {(unloadedCount > 0 || syncingAll) && (
+          <button
+            type="button"
+            disabled={syncingAll || disabled}
+            onClick={onSyncAll}
+            title="Load achievements for all Not loaded PC games"
+            className="inline-flex h-5 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[10px] font-bold tracking-[0.08em] uppercase text-slate-500 transition hover:bg-slate-900/[0.05] hover:text-slate-800 disabled:pointer-events-none disabled:opacity-60 dark:text-slate-400 dark:hover:bg-white/[0.07] dark:hover:text-slate-200"
+          >
+            <RefreshCw
+              className={`h-3 w-3 ${
+                syncingAll ? "animate-spin text-[#eb5747]" : ""
+              }`}
+            />
+            <span className="tabular-nums">
+              {syncingAll && syncProgress
+                ? `${syncProgress.current}/${syncProgress.total}`
+                : "Sync All"}
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
@@ -43,8 +86,8 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
               onClick={() => onSelect(game.id)}
               className={`group relative flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-all duration-150 ${
                 active
-                  ? "bg-white/92 shadow-[0_10px_26px_rgba(15,23,42,0.08)] dark:bg-[#1c2029]/95 dark:ring-1 dark:ring-white/[0.08] dark:shadow-[0_12px_28px_rgba(0,0,0,0.42)]"
-                  : "hover:bg-white/55 dark:hover:bg-white/[0.05]"
+                  ? "bg-white/85 shadow-[0_6px_18px_rgba(15,23,42,0.06)] dark:bg-white/[0.05] dark:shadow-none"
+                  : "hover:bg-white/55 dark:hover:bg-white/[0.04]"
               }`}
             >
               {/* Left coral focus bar */}
@@ -76,34 +119,34 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
                 {game.achievementStatus === "loaded" &&
                 game.achievementsTotal > 0 ? (
                   <div className="mt-1.5 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                    <div className="flex items-center justify-between text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
                       <span>
                         {game.achievementsUnlocked} / {game.achievementsTotal}
                       </span>
-                      <span className="text-[#df4d3d] dark:text-[#ff7868]">{pct}%</span>
+                      <span
+                        className={
+                          pct > 0
+                            ? "text-[#df4d3d] dark:text-[#ff7868]"
+                            : "text-slate-400 dark:text-slate-500"
+                        }
+                      >
+                        {pct}%
+                      </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/[0.10]">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/[0.08]">
                       <div
                         style={{ width: `${pct}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#f67665] to-[#e95242]"
+                        className="h-full rounded-full bg-[#eb5747]"
                       />
                     </div>
                   </div>
                 ) : (
-                  <span
-                    className={`mt-1 inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                      steam
-                        ? "bg-sky-500/10 text-sky-700 dark:bg-sky-500/18 dark:text-sky-300"
-                        : "bg-slate-900/[0.05] text-slate-500 dark:bg-white/[0.07] dark:text-slate-400"
-                    }`}
-                  >
+                  <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-400 dark:text-slate-500">
                     {steam
-                      ? "Steam • Ready"
-                      : `${game.platform?.trim() || "PC"} • ${
-                          game.achievementStatus === "unsupported"
-                            ? "None"
-                            : "Not loaded"
-                        }`}
+                      ? "Steam Ready"
+                      : game.achievementStatus === "unsupported"
+                        ? "None"
+                        : "Not loaded"}
                   </span>
                 )}
               </div>

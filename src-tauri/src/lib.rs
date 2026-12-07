@@ -28,6 +28,7 @@ pub mod watcher;
 pub mod xero_achievement_bridge;
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::Manager;
 
@@ -62,6 +63,19 @@ pub fn run() {
                 achievement_bridge: bridge,
             };
             app.manage(state);
+
+            // Fail-safe reveal in case the frontend fails to call `show()` on startup.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1500));
+                if let Some(win) = handle.get_webview_window("main") {
+                    if !win.is_visible().unwrap_or(true) {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -89,6 +103,7 @@ pub fn run() {
             commands::import_achievements_from_file,
             commands::reset_game_achievement_status,
             commands::toggle_achievement,
+            commands::validate_goldberg_source_dir,
             commands::inspect_game_steam_api,
             commands::enable_goldberg_setup,
             commands::restore_original_steam_api,

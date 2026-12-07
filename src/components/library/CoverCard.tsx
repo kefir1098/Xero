@@ -11,6 +11,8 @@ interface CoverCardProps {
   variant?: "flat" | "case3d";
   /** Slide the disc out of the case (hover/focus). */
   showDisc?: boolean;
+  /** Omit the protruding optical disc entirely (e.g. in dense Grid layouts). */
+  hideDisc?: boolean;
   /** Spin the disc very fast while the game is launching. */
   isSpinningFast?: boolean;
   /**
@@ -40,6 +42,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
   isFocused,
   variant = "flat",
   showDisc = false,
+  hideDisc = false,
   isSpinningFast = false,
   mirrored = false,
 }) => {
@@ -218,6 +221,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
       />
 
       {/* 3. ULTRA-CRISP VECTOR-MASKED 3D OPTICAL GAME DISC (Z = 0px, emerges out right edge of case) */}
+      {!hideDisc && (
       <div
         aria-hidden
         style={{
@@ -328,6 +332,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
           </svg>
         </div>
       </div>
+      )}
 
       {/* 4. SEAMLESS 3D EXTRUDED SPINE (0.5px overlap prevents white seam lines).
           Mirrored cards put the spine on the right (inner) edge instead. */}

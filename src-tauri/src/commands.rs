@@ -28,8 +28,9 @@ use crate::launcher::{launch_and_monitor_game, reveal_in_explorer};
 use crate::models::{
     AchievementItem, ArtworkPreviewResult, Category, CoverLookupResult, DashboardBootstrap,
     DroppedFileInspection, EmulatorProfile, GameAchievementsResponse, GameRecord,
-    GoldbergRestoreResponse, GoldbergSetupResponse, ScanFolder, ScanReport, SteamApiInspection,
-    UpsertEmulatorPayload, UpsertGamePayload, UpsertScanFolderPayload, WatcherStatus,
+    GoldbergRestoreResponse, GoldbergSetupResponse, GoldbergSourceValidation, ScanFolder,
+    ScanReport, SteamApiInspection, UpsertEmulatorPayload, UpsertGamePayload,
+    UpsertScanFolderPayload, WatcherStatus,
 };
 use crate::scanner::{inspect_dropped_file as inspect_file_impl, scan_registered_folders};
 use crate::xero_achievement_bridge::XeroAchievementBridge;
@@ -466,11 +467,17 @@ fn resolve_game_dir(game: &GameRecord) -> Result<PathBuf, String> {
         .ok_or_else(|| "Could not determine the game folder.".to_string())
 }
 
-fn inspected_app_id(executable_path: &str) -> String {
-    detect_local_steam_app_id(executable_path)
+fn inspected_app_id(game: &GameRecord) -> String {
+    detect_local_steam_app_id(&game.executable_path)
         .map(|(id, _)| id)
         .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()))
+        .or_else(|| goldberg_setup::app_id_from_save_path(&game.achievement_file_path))
         .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn validate_goldberg_source_dir(dir: String) -> GoldbergSourceValidation {
+    goldberg_setup::validate_goldberg_source_dir(Path::new(dir.trim()))
 }
 
 #[tauri::command]
@@ -496,7 +503,9 @@ pub fn inspect_game_steam_api(
 
     let mut inspection =
         goldberg_setup::inspect_game_steam_api(&game_dir, source_dir.as_deref())?;
-    inspection.app_id = inspected_app_id(&game.executable_path);
+    if inspection.app_id.is_empty() {
+        inspection.app_id = inspected_app_id(&game);
+    }
     Ok(inspection)
 }
 

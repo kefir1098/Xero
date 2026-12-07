@@ -35,17 +35,83 @@ export const ControlBarHints: React.FC = () => {
   const setDetailsOpen = useLibraryStore((s) => s.setDetailsOpen);
   const searchQuery = useLibraryStore((s) => s.searchQuery);
   const setSearchQuery = useLibraryStore((s) => s.setSearchQuery);
+  const games = useLibraryStore((s) => s.games);
+  const openAddGameModal = useLibraryStore((s) => s.openAddGameModal);
 
   const focused = getFocusedGame();
   const isPS = lastInputDevice === "playstation";
 
-  // Back closes the details drawer first, then clears the search field.
+  // Back closes the details drawer first, clears active search, or exits empty category tabs.
   const handleBack = () => {
     if (isDetailsOpen) setDetailsOpen(false);
     else if (searchQuery) setSearchQuery("");
+    else if (!focused && activeTabId !== "all") setActiveTab("all");
   };
 
   // Xbox A/B/X/Y vs PlayStation ✕/○/□/△ colors.
+  const emptyHints: ControlHint[] = (() => {
+    const backHint: ControlHint = {
+      symbol: isPS ? "○" : "B",
+      circleClass: "bg-[#b33d36]",
+      label: "Back",
+      shortcutTip:
+        searchQuery.trim().length > 0
+          ? "Clear Search (Esc / B)"
+          : "Show All Games (Esc / B)",
+      onClick: handleBack,
+    };
+
+    if (searchQuery.trim().length > 0) {
+      return [
+        {
+          symbol: isPS ? "✕" : "A",
+          circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+          label: "Clear Search",
+          shortcutTip: "Clear Search (Enter / A)",
+          onClick: () => setSearchQuery(""),
+        },
+        backHint,
+      ];
+    }
+
+    if (activeTabId === "emulators") {
+      return [
+        {
+          symbol: isPS ? "✕" : "A",
+          circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+          label: "Scan ROM Folder",
+          shortcutTip: "Open Watched Folders Settings (Enter / A)",
+          onClick: () => openSettingsModal("folders"),
+        },
+        backHint,
+      ];
+    }
+
+    if (games.length === 0) {
+      return [
+        {
+          symbol: isPS ? "✕" : "A",
+          circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+          label: "Add Game",
+          shortcutTip: "Add a Game (Enter / A)",
+          onClick: () => openAddGameModal(),
+        },
+        backHint,
+      ];
+    }
+
+    return [
+      {
+        symbol: isPS ? "✕" : "A",
+        circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+        label: "Show All Games",
+        shortcutTip: "Show All Games (Enter / A)",
+        onClick: () => setActiveTab("all"),
+      },
+      backHint,
+    ];
+  })();
+
   const hints: ControlHint[] =
     activeTabId === "achievements"
       ? [
@@ -70,36 +136,38 @@ export const ControlBarHints: React.FC = () => {
             onClick: () => openSettingsModal("preferences"),
           },
         ]
-      : [
-          {
-            symbol: isPS ? "✕" : "A",
-            circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
-            label: "Launch",
-            shortcutTip: "Enter / A",
-            onClick: () => focused && void triggerLaunchWithEffect(focused.id),
-          },
-          {
-            symbol: isPS ? "○" : "B",
-            circleClass: "bg-[#b33d36]",
-            label: "Back",
-            shortcutTip: "Esc / B",
-            onClick: handleBack,
-          },
-          {
-            symbol: isPS ? "□" : "X",
-            circleClass: isPS ? "bg-[#b04b8a]" : "bg-[#2b74a8]",
-            label: "Favorite",
-            shortcutTip: "F / X",
-            onClick: () => focused && void toggleFavorite(focused.id),
-          },
-          {
-            symbol: isPS ? "△" : "Y",
-            circleClass: isPS ? "bg-[#3c9a78]" : "bg-[#9d8c32]",
-            label: "Details",
-            shortcutTip: "I / Y",
-            onClick: toggleDetailsDrawer,
-          },
-        ];
+      : !focused
+        ? emptyHints
+        : [
+            {
+              symbol: isPS ? "✕" : "A",
+              circleClass: isPS ? "bg-[#3875b8]" : "bg-[#529e45]",
+              label: "Launch",
+              shortcutTip: "Enter / A",
+              onClick: () => void triggerLaunchWithEffect(focused.id),
+            },
+            {
+              symbol: isPS ? "○" : "B",
+              circleClass: "bg-[#b33d36]",
+              label: "Back",
+              shortcutTip: "Esc / B",
+              onClick: handleBack,
+            },
+            {
+              symbol: isPS ? "□" : "X",
+              circleClass: isPS ? "bg-[#b04b8a]" : "bg-[#2b74a8]",
+              label: "Favorite",
+              shortcutTip: "F / X",
+              onClick: () => void toggleFavorite(focused.id),
+            },
+            {
+              symbol: isPS ? "△" : "Y",
+              circleClass: isPS ? "bg-[#3c9a78]" : "bg-[#9d8c32]",
+              label: "Details",
+              shortcutTip: "I / Y",
+              onClick: toggleDetailsDrawer,
+            },
+          ];
 
   return (
     <footer className="relative z-30 flex shrink-0 items-center justify-center gap-8 pb-5 pt-1 md:gap-10">

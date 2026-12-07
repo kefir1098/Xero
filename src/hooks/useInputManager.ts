@@ -112,6 +112,10 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
           store.setSearchQuery("");
           return;
         }
+        if (store.activeTabId !== "all" && !store.getFocusedGame()) {
+          store.setActiveTab("all");
+          return;
+        }
         return;
       }
 
@@ -173,6 +177,11 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
         const focused = store.getFocusedGame();
         if (focused) {
           void store.triggerLaunchWithEffect(focused.id);
+        } else if (store.activeTabId !== "achievements") {
+          if (store.searchQuery.trim()) store.setSearchQuery("");
+          else if (store.activeTabId === "emulators") store.openSettingsModal("folders");
+          else if (store.games.length === 0) store.openAddGameModal();
+          else if (store.activeTabId !== "all") store.setActiveTab("all");
         }
       } else if (keyLower === "f") {
         e.preventDefault();
@@ -291,11 +300,25 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
             else if (store.settingsModal.open) store.closeSettingsModal();
             else if (store.isDetailsOpen) store.setDetailsOpen(false);
             else if (store.searchQuery) store.setSearchQuery("");
+            else if (
+              store.activeTabId !== "achievements" &&
+              store.activeTabId !== "all" &&
+              !store.getFocusedGame()
+            ) {
+              store.setActiveTab("all");
+            }
           } else if (!store.editorModal.open && !store.settingsModal.open) {
             if (justPressed(0)) {
-              // A / Cross -> Launch Focused Game
+              // A / Cross -> Launch Focused Game, or trigger contextual empty-state action
               const focused = store.getFocusedGame();
-              if (focused) void store.triggerLaunchWithEffect(focused.id);
+              if (focused) {
+                void store.triggerLaunchWithEffect(focused.id);
+              } else if (store.activeTabId !== "achievements") {
+                if (store.searchQuery.trim()) store.setSearchQuery("");
+                else if (store.activeTabId === "emulators") store.openSettingsModal("folders");
+                else if (store.games.length === 0) store.openAddGameModal();
+                else if (store.activeTabId !== "all") store.setActiveTab("all");
+              }
             } else if (justPressed(2)) {
               // X / Square -> Toggle Favorite
               const focused = store.getFocusedGame();

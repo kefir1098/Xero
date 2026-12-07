@@ -5,10 +5,12 @@ use std::fs;
 
 use uuid::Uuid;
 
+use crate::achievements::{LoadedAchievementsBundle, ParsedAchievement};
 use crate::models::UpsertGamePayload;
 
 use super::{
-    delete_game, init_database, list_categories, list_emulators, list_games, record_game_session,
+    delete_game, find_game_achievement_metadata, init_database, list_categories, list_emulators,
+    list_games, record_game_session, store_loaded_achievements, sync_watched_unlocks,
     toggle_favorite, upsert_game,
 };
 
@@ -60,6 +62,87 @@ fn initializes_sqlite_schema_presets_and_game_crud() {
 
     delete_game(&conn, &created.id).expect("Should delete game");
     assert!(list_games(&conn).unwrap().is_empty());
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn resolves_stored_achievement_metadata_after_watched_sync() {
+    let temp_dir = env::temp_dir().join(format!("aurora_desk_ach_meta_{}", Uuid::new_v4()));
+    fs::create_dir_all(&temp_dir).unwrap();
+
+    let conn = init_database(&temp_dir).expect("Database should initialize");
+    let game = upsert_game(
+        &conn,
+        &temp_dir,
+        UpsertGamePayload {
+            id: None,
+            title: "Elden Ring".to_string(),
+            platform: "PC".to_string(),
+            emulator_id: None,
+            executable_path: "D:\\Games\\Elden Ring\\eldenring.exe".to_string(),
+            working_dir: String::new(),
+            launch_args: String::new(),
+            description: String::new(),
+            release_year: Some(2022),
+            genre: "Action RPG".to_string(),
+            cover_path: String::new(),
+            banner_path: String::new(),
+            is_favorite: false,
+            category_ids: Vec::new(),
+        },
+    )
+    .expect("Should create game");
+
+    store_loaded_achievements(
+        &conn,
+        &game.id,
+        &LoadedAchievementsBundle {
+            status: "loaded".to_string(),
+            source: "Steam Catalog".to_string(),
+            steam_app_id: Some("1245620".to_string()),
+            file_path: String::new(),
+            achievements: vec![ParsedAchievement {
+                api_name: "ACH_ROUNDTABLE_HOLD".to_string(),
+                title: "Roundtable Hold".to_string(),
+                description: "Arrived at Roundtable Hold".to_string(),
+                icon_url: "https://cdn.example/roundtable.jpg".to_string(),
+                unlocked: false,
+                unlocked_at: None,
+                rarity_percent: Some(74.8),
+            }],
+        },
+    )
+    .expect("Should store schema rows");
+
+    // Simulate `AchievementsSynced` marking the row unlocked in SQLite first.
+    let synced_unlock = ParsedAchievement {
+        api_name: "ACH_ROUNDTABLE_HOLD".to_string(),
+        title: "ACH_ROUNDTABLE_HOLD".to_string(),
+        description: String::new(),
+        icon_url: String::new(),
+        unlocked: true,
+        unlocked_at: None,
+        rarity_percent: None,
+    };
+    let (_, first_notices) =
+        sync_watched_unlocks(&conn, &game.id, &[synced_unlock.clone()]).expect("Sync should succeed");
+    assert_eq!(first_notices.len(), 1);
+    assert_eq!(first_notices[0].achievement_title, "Roundtable Hold");
+
+    // Subsequent lookup (simulating `AchievementUnlocked` arriving right after `AchievementsSynced`)
+    // must still recover the rich title, description, and icon URL using only raw `api_name`.
+    let (_, second_notices) =
+        sync_watched_unlocks(&conn, &game.id, &[synced_unlock]).expect("Second sync should succeed");
+    assert!(second_notices.is_empty());
+
+    let meta = find_game_achievement_metadata(&conn, &game.id, "ACH_ROUNDTABLE_HOLD", "ach_roundtable_hold")
+        .expect("Lookup should succeed")
+        .expect("Stored achievement metadata should be found");
+    assert_eq!(meta.title, "Roundtable Hold");
+    assert_eq!(meta.description, "Arrived at Roundtable Hold");
+    assert_eq!(meta.icon_url, "https://cdn.example/roundtable.jpg");
+    assert!(meta.unlocked);
 
     let _ = fs::remove_dir_all(&temp_dir);
 }

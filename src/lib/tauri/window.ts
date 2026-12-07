@@ -31,6 +31,12 @@ export const windowControls = {
     if (!isTauriRuntime()) return;
     await getCurrentWindow().close();
   },
+  show: async () => {
+    if (!isTauriRuntime()) return;
+    const win = getCurrentWindow();
+    await win.show();
+    await win.setFocus().catch(() => {});
+  },
   startDragging: async () => {
     if (!isTauriRuntime()) return;
     await getCurrentWindow().startDragging();

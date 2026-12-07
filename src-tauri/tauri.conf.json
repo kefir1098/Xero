@@ -19,6 +19,8 @@
         "minWidth": 1024,
         "minHeight": 640,
         "center": true,
+        "visible": false,
+        "backgroundColor": "#111318",
         "decorations": false,
         "resizable": true,
         "dragDropEnabled": true

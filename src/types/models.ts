@@ -186,6 +186,16 @@ export interface WatcherStatus {
   watchedCount: number;
 }
 
+/** Result of validating a user-selected local Goldberg DLL directory. */
+export interface GoldbergSourceValidation {
+  dir: string;
+  exists: boolean;
+  valid: boolean;
+  hasApi32: boolean;
+  hasApi64: boolean;
+  statusLabel: string;
+}
+
 /** One `steam_api(64).dll` found inside a game folder. */
 export interface SteamApiDllInfo {
   path: string;

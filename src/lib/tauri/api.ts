@@ -12,6 +12,7 @@ import type {
   GameRecord,
   GoldbergRestoreResponse,
   GoldbergSetupResponse,
+  GoldbergSourceValidation,
   ScanFolder,
   ScanReport,
   SteamApiInspection,
@@ -188,6 +189,13 @@ export const api = {
   },
 
   // ---- Opt-in Goldberg setup (Bring-Your-Own-DLLs) ---------------------------------
+  validateGoldbergSourceDir: async (dir: string): Promise<GoldbergSourceValidation> => {
+    assertTauri();
+    return invoke<GoldbergSourceValidation>("validate_goldberg_source_dir", {
+      dir,
+    });
+  },
+
   inspectGameSteamApi: async (
     gameId: string,
     goldbergSourceDir?: string | null

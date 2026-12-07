@@ -34,7 +34,7 @@ export const CollectionsTab: React.FC = () => {
           value={newCategoryName}
           onChange={(e) => setNewCategoryName(e.target.value)}
           placeholder="New Collection Name (e.g. Couch Co-op, Shmups, 100% Completed)"
-          className="flex-1 px-3.5 py-2 text-slate-800"
+          className="flex-1 px-3.5 py-2 text-slate-800 dark:text-slate-100"
         />
         <Button
           type="submit"
@@ -55,7 +55,7 @@ export const CollectionsTab: React.FC = () => {
               "flex items-center justify-between px-4 py-3"
             )}
           >
-            <span className="text-sm font-bold text-slate-800">{cat.name}</span>
+            <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{cat.name}</span>
             <Button
               variant="danger"
               onClick={() => void removeCategory(cat.id)}

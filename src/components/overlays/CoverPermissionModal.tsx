@@ -114,8 +114,8 @@ export const CoverPermissionModal: React.FC = () => {
 
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               {count === 1
-                ? "Confirm or type the exact game name below so Aurora Desk finds the right official box art & banner."
-                : "Review or edit the game names below before Aurora Desk searches for official box art covers."}
+                ? "Confirm or type the exact game name below so XERO finds the right official box art & banner."
+                : "Review or edit the game names below before XERO searches for official box art covers."}
             </p>
 
             {/* One input for a single game, otherwise a scrollable list. */}

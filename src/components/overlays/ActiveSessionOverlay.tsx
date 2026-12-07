@@ -28,7 +28,7 @@ export const ActiveSessionOverlay: React.FC = () => {
           {activeGame?.title ?? "Game Session Active"}
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-          Aurora Desk animations and controller polling are suspended to keep CPU & GPU usage near zero. Playtime will be recorded automatically when you exit the game.
+          XERO animations and controller polling are suspended to keep CPU & GPU usage near zero. Playtime will be recorded automatically when you exit the game.
         </p>
       </div>
     </div>
