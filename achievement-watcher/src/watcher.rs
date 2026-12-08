@@ -350,6 +350,15 @@ fn process_target(
     force_immediate: bool,
 ) {
     let Some(file_path) = resolve_target_file(shared, target) else {
+        // Initialize an empty baseline for pre-registered save paths that do not exist yet,
+        // so the very first unlock written by the game emits an event instead of being
+        // swallowed as a silent baseline.
+        let (lock, _) = &**shared;
+        if let Ok(mut guard) = lock.lock() {
+            if !guard.diff.is_initialized(&target.id) {
+                guard.diff.apply_snapshot(&target.id, &[]);
+            }
+        }
         return;
     };
 

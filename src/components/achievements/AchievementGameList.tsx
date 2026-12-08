@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { CoverCard } from "@/components/library/CoverCard";
@@ -8,6 +8,7 @@ interface AchievementGameListProps {
   games: GameRecord[];
   selectedGameId: string | null;
   onSelect: (gameId: string) => void;
+  zoneActive?: boolean;
   totalUnlockedAll?: number;
   totalPossibleAll?: number;
   unloadedCount: number;
@@ -26,6 +27,7 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
   games,
   selectedGameId,
   onSelect,
+  zoneActive = false,
   totalUnlockedAll = 0,
   totalPossibleAll = 0,
   unloadedCount,
@@ -34,6 +36,15 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
   disabled = false,
   onSyncAll,
 }) => {
+  const activeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    activeButtonRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: "smooth",
+    });
+  }, [selectedGameId]);
+
   return (
     <aside className="flex min-h-0 w-full shrink-0 flex-col lg:w-[265px] lg:border-r lg:border-slate-900/[0.06] lg:pr-5 xl:w-[285px] dark:lg:border-white/[0.07]">
       <div className="flex items-center justify-between gap-2 px-2 pb-2.5">
@@ -68,7 +79,7 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
         )}
       </div>
 
-      <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+      <div className="flex-1 space-y-1.5 overflow-y-auto p-1">
         {games.map((game) => {
           const active = game.id === selectedGameId;
           const steam = game.achievementSource.toLowerCase().includes("steam");
@@ -82,17 +93,21 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
           return (
             <button
               key={game.id}
+              ref={active ? activeButtonRef : undefined}
               type="button"
               onClick={() => onSelect(game.id)}
-              className={`group relative flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-all duration-150 ${
+              className={`group box-border relative flex w-full items-center gap-3 rounded-xl border-[1.5px] p-3.5 pl-5 text-left transition-all duration-150 ${
                 active
-                  ? "bg-white/85 shadow-[0_6px_18px_rgba(15,23,42,0.06)] dark:bg-white/[0.05] dark:shadow-none"
-                  : "hover:bg-white/55 dark:hover:bg-white/[0.04]"
+                  ? zoneActive
+                    ? "border-slate-900/15 bg-white/95 shadow-[0_6px_18px_rgba(15,23,42,0.08)] dark:border-white/[0.15] dark:bg-[#1e232e] dark:shadow-[0_0_12px_rgba(255,255,255,0.05)]"
+                    : "border-slate-900/[0.08] bg-white/85 shadow-[0_4px_14px_rgba(15,23,42,0.05)] dark:border-white/[0.09] dark:bg-white/[0.05] dark:shadow-none"
+                  : "border-transparent hover:bg-white/55 dark:hover:bg-white/[0.04]"
               }`}
             >
-              {/* Left coral focus bar */}
+              {/* Left coral focus bar aligned neatly inside card padding */}
               <span
-                className={`h-7 w-[3px] shrink-0 rounded-full transition-opacity ${
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-1/2 left-2 h-7 w-[3px] -translate-y-1/2 rounded-full transition-opacity ${
                   active ? "bg-[#eb5747] opacity-100" : "opacity-0"
                 }`}
               />

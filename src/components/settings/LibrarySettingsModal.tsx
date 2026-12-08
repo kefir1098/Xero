@@ -41,14 +41,9 @@ export const LibrarySettingsModal: React.FC = () => {
       >
         {/* ---- Header --------------------------------------------------------- */}
         <div className="flex items-center justify-between border-b border-slate-200/80 bg-white/75 px-6 py-4 dark:border-white/[0.08] dark:bg-[#191d25]/85">
-          <div>
-            <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Library, Folder Scanner & Emulator Manager
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Configure local watched directories, emulator presets, and custom collections.
-            </p>
-          </div>
+          <h2 className="text-sm font-extrabold tracking-[0.16em] uppercase text-slate-900 dark:text-slate-100">
+            SETTINGS
+          </h2>
 
           <div className="flex items-center gap-2">
             <button

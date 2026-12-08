@@ -17,14 +17,15 @@ mod steam;
 pub use discovery::{discover_local_achievement_file, fetch_achievements_for_game};
 pub(crate) use http::build_http_agent;
 pub use parsers::{
-    load_achievements_from_file, parse_achievements_csv_or_txt, parse_achievements_ini,
-    parse_achievements_json, parse_steam_achievements_html, parse_watched_file_unlocks,
+    load_achievements_from_file, parse_achievement_file_for_import,
+    parse_achievements_csv_or_txt, parse_achievements_ini, parse_achievements_json,
+    parse_steam_achievements_html, parse_watched_file_unlocks, ParsedImportFile,
 };
 pub(crate) use steam::{
     find_local_steam_cache_file, find_steam_root_from_path, lookup_steam_appid_by_title,
     read_local_steam_unlocked_titles,
 };
-pub use steam::detect_local_steam_app_id;
+pub use steam::{detect_local_emu_config, detect_local_steam_app_id, parse_emu_ini_config, LocalEmuConfig};
 
 /// A single achievement parsed from a local file or a Steam achievements page.
 #[derive(Debug, Clone)]

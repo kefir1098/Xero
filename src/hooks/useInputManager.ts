@@ -112,6 +112,10 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
           store.setSearchQuery("");
           return;
         }
+        if (store.activeTabId === "achievements") {
+          store.setActiveTab("all");
+          return;
+        }
         if (store.activeTabId !== "all" && !store.getFocusedGame()) {
           store.setActiveTab("all");
           return;
@@ -146,6 +150,23 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
 
       const keyLower = e.key.toLowerCase();
 
+      // Page/tab cycling stays global across every tab, while grid/sidebar
+      // navigation & Enter inside the Achievements Hub are handled by AchievementsView.
+      if (e.key === "PageUp" || keyLower === "q" || e.key === "[") {
+        e.preventDefault();
+        store.cycleFilterTab(-1);
+        return;
+      }
+      if (e.key === "PageDown" || keyLower === "e" || e.key === "]") {
+        e.preventDefault();
+        store.cycleFilterTab(1);
+        return;
+      }
+
+      if (store.activeTabId === "achievements") {
+        return;
+      }
+
       if (e.key === "ArrowLeft" || keyLower === "a") {
         e.preventDefault();
         store.moveFocus(-1);
@@ -166,12 +187,6 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
       } else if (e.key === "End") {
         e.preventDefault();
         store.setFocusedIndex(store.getFilteredGames().length - 1);
-      } else if (e.key === "PageUp" || keyLower === "q" || e.key === "[") {
-        e.preventDefault();
-        store.cycleFilterTab(-1);
-      } else if (e.key === "PageDown" || keyLower === "e" || e.key === "]") {
-        e.preventDefault();
-        store.cycleFilterTab(1);
       } else if (e.key === "Enter") {
         e.preventDefault();
         const focused = store.getFocusedGame();
@@ -209,7 +224,14 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
 
     const triggerDirection = (dir: "left" | "right" | "up" | "down") => {
       const store = useLibraryStore.getState();
-      if (store.coverPrompt || store.editorModal.open || store.settingsModal.open) return;
+      if (
+        store.coverPrompt ||
+        store.editorModal.open ||
+        store.settingsModal.open ||
+        store.activeTabId === "achievements"
+      ) {
+        return;
+      }
       if (dir === "left") store.moveFocus(-1);
       else if (dir === "right") store.moveFocus(1);
       else if (dir === "up") {
@@ -300,24 +322,38 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
             else if (store.settingsModal.open) store.closeSettingsModal();
             else if (store.isDetailsOpen) store.setDetailsOpen(false);
             else if (store.searchQuery) store.setSearchQuery("");
+            else if (store.activeTabId === "achievements") store.setActiveTab("all");
             else if (
-              store.activeTabId !== "achievements" &&
               store.activeTabId !== "all" &&
               !store.getFocusedGame()
             ) {
               store.setActiveTab("all");
             }
           } else if (!store.editorModal.open && !store.settingsModal.open) {
-            if (justPressed(0)) {
+            if (justPressed(4)) {
+              // LB / L1 -> Previous Filter Tab
+              store.cycleFilterTab(-1);
+            } else if (justPressed(5)) {
+              // RB / R1 -> Next Filter Tab
+              store.cycleFilterTab(1);
+            } else if (store.activeTabId === "achievements") {
+              // In Achievements Hub, Y opens Settings while A/D-Pad are handled locally.
+              if (justPressed(3)) {
+                store.openSettingsModal("preferences");
+              }
+            } else if (justPressed(0)) {
               // A / Cross -> Launch Focused Game, or trigger contextual empty-state action
               const focused = store.getFocusedGame();
               if (focused) {
                 void store.triggerLaunchWithEffect(focused.id);
-              } else if (store.activeTabId !== "achievements") {
-                if (store.searchQuery.trim()) store.setSearchQuery("");
-                else if (store.activeTabId === "emulators") store.openSettingsModal("folders");
-                else if (store.games.length === 0) store.openAddGameModal();
-                else if (store.activeTabId !== "all") store.setActiveTab("all");
+              } else if (store.searchQuery.trim()) {
+                store.setSearchQuery("");
+              } else if (store.activeTabId === "emulators") {
+                store.openSettingsModal("folders");
+              } else if (store.games.length === 0) {
+                store.openAddGameModal();
+              } else if (store.activeTabId !== "all") {
+                store.setActiveTab("all");
               }
             } else if (justPressed(2)) {
               // X / Square -> Toggle Favorite
@@ -326,12 +362,6 @@ export function useInputManager(searchInputRef: React.RefObject<HTMLInputElement
             } else if (justPressed(3)) {
               // Y / Triangle -> Toggle Quick Details Drawer
               store.toggleDetailsDrawer();
-            } else if (justPressed(4)) {
-              // LB / L1 -> Previous Filter Tab
-              store.cycleFilterTab(-1);
-            } else if (justPressed(5)) {
-              // RB / R1 -> Next Filter Tab
-              store.cycleFilterTab(1);
             } else if (justPressed(8)) {
               // View / Share -> Toggle 3D Carousel / Clean Grid
               store.toggleViewMode();

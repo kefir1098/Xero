@@ -10,26 +10,213 @@ use crate::cover_finder::normalize_search_title;
 
 use super::http::safe_get_text;
 
-/// Detects whether a local game executable belongs to a Steam installation
-/// (`steamapps/common/<InstallDir>` -> `steamapps/appmanifest_<appid>.acf` or `steam_appid.txt`).
+/// Metadata parsed from a local emulator configuration file (`steam_emu.ini`,
+/// `codex.cfg`, `rune.ini`, etc.).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalEmuConfig {
+    pub app_id: String,
+    pub user_name: Option<String>,
+    pub is_codex_like: bool,
+}
+
+const CODEX_CONFIG_NAMES: &[&str] = &[
+    "steam_emu.ini",
+    "codex.cfg",
+    "rune.ini",
+    "skidrow.ini",
+    "hlm.ini",
+    "flt.ini",
+    "steam_api.ini",
+    "steam_api64.ini",
+];
+
+const OTHER_EMU_CONFIG_NAMES: &[&str] = &[
+    "tenoke.ini",
+    "SmartSteamEmu.ini",
+    "OnlineFix.ini",
+    "ALI213.ini",
+];
+
+fn clean_ini_value(raw: &str) -> String {
+    let no_inline_comment = raw
+        .split('#')
+        .next()
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("");
+    no_inline_comment
+        .trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim()
+        .to_string()
+}
+
+/// Parses an emulator INI config (`steam_emu.ini`, `codex.cfg`, `rune.ini`, etc.)
+/// extracting its numeric `AppId` (or `RealAppId` / `ID`) and optional `UserName`.
+pub fn parse_emu_ini_config(raw: &str, is_codex_like: bool) -> Option<LocalEmuConfig> {
+    let clean_raw = raw.trim_start_matches('\u{feff}');
+    let mut app_id: Option<String> = None;
+    let mut user_name: Option<String> = None;
+
+    for raw_line in clean_raw.lines() {
+        let line = raw_line.trim();
+        if line.is_empty()
+            || line.starts_with('#')
+            || line.starts_with(';')
+            || (line.starts_with('[') && line.ends_with(']'))
+        {
+            continue;
+        }
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
+        let key = k.trim();
+        let val = clean_ini_value(v);
+        if val.is_empty() {
+            continue;
+        }
+
+        if key.eq_ignore_ascii_case("appid")
+            || key.eq_ignore_ascii_case("realappid")
+            || key.eq_ignore_ascii_case("id")
+        {
+            if app_id.is_none()
+                && val.chars().all(|c| c.is_ascii_digit())
+                && val.parse::<u32>().is_ok()
+            {
+                app_id = Some(val);
+            }
+        } else if (key.eq_ignore_ascii_case("username") || key.eq_ignore_ascii_case("accountname"))
+            && user_name.is_none()
+            && val
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            user_name = Some(val);
+        }
+    }
+
+    app_id.map(|id| LocalEmuConfig {
+        app_id: id,
+        user_name,
+        is_codex_like,
+    })
+}
+
+fn check_dir_for_emu_config(dir: &Path) -> Option<LocalEmuConfig> {
+    for (names, is_codex_like) in [(CODEX_CONFIG_NAMES, true), (OTHER_EMU_CONFIG_NAMES, false)] {
+        for fname in names {
+            let candidate = dir.join(fname);
+            if candidate.is_file() {
+                if let Ok(raw) = fs::read_to_string(&candidate) {
+                    if let Some(cfg) = parse_emu_ini_config(&raw, is_codex_like) {
+                        return Some(cfg);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn classify_emu_config_filename(name: &str) -> Option<bool> {
+    if CODEX_CONFIG_NAMES
+        .iter()
+        .any(|c| c.eq_ignore_ascii_case(name))
+    {
+        Some(true)
+    } else if OTHER_EMU_CONFIG_NAMES
+        .iter()
+        .any(|c| c.eq_ignore_ascii_case(name))
+    {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Detects an emulator config file (`steam_emu.ini`, `codex.cfg`, `rune.ini`, etc.)
+/// near a game's executable and extracts its Steam App ID and emulator type.
+pub fn detect_local_emu_config(executable_path: &str) -> Option<LocalEmuConfig> {
+    let exe = Path::new(executable_path.trim());
+    let parent = exe.parent()?;
+
+    // Check immediate directory and up to two parent directories first.
+    let mut dirs = vec![parent];
+    if let Some(p1) = parent.parent() {
+        dirs.push(p1);
+        if let Some(p2) = p1.parent() {
+            dirs.push(p2);
+        }
+    }
+    for dir in dirs {
+        if let Some(cfg) = check_dir_for_emu_config(dir) {
+            return Some(cfg);
+        }
+    }
+
+    // Bounded shallow walk below exe.parent() (handles nested Binaries/Win64 layouts).
+    for (visited, entry) in walkdir::WalkDir::new(parent)
+        .max_depth(3)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(Result::ok)
+        .enumerate()
+    {
+        if visited >= 400 {
+            break;
+        }
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy();
+        let Some(is_codex_like) = classify_emu_config_filename(&name) else {
+            continue;
+        };
+        if let Ok(raw) = fs::read_to_string(entry.path()) {
+            if let Some(cfg) = parse_emu_ini_config(&raw, is_codex_like) {
+                return Some(cfg);
+            }
+        }
+    }
+
+    None
+}
+
+/// Detects whether a local game executable belongs to a Steam or Steam-emulator installation
+/// (`steam_appid.txt` / `steam_settings/steam_appid.txt`, `steam_emu.ini` / `codex.cfg`, or
+/// `steamapps/common/<InstallDir>` -> `steamapps/appmanifest_<appid>.acf`).
 pub fn detect_local_steam_app_id(executable_path: &str) -> Option<(String, Option<PathBuf>)> {
     let exe = Path::new(executable_path.trim());
     let parent = exe.parent()?;
 
-    // 1. Check `steam_appid.txt` next to the executable or in `steam_settings`
-    for candidate in [
+    // 1. Check `steam_appid.txt` next to the executable, in parent, or in `steam_settings`
+    let mut appid_candidates = vec![
         parent.join("steam_appid.txt"),
         parent.join("steam_settings").join("steam_appid.txt"),
-    ] {
+    ];
+    if let Some(gp) = parent.parent() {
+        appid_candidates.push(gp.join("steam_appid.txt"));
+        appid_candidates.push(gp.join("steam_settings").join("steam_appid.txt"));
+    }
+
+    for candidate in appid_candidates {
         if candidate.is_file() {
             if let Ok(raw) = fs::read_to_string(&candidate) {
-                let trimmed = raw.trim();
+                let trimmed = raw.trim().trim_start_matches('\u{feff}');
                 if !trimmed.is_empty() && trimmed.chars().all(|c| c.is_ascii_digit()) {
                     let steam_root = find_steam_root_from_path(exe);
                     return Some((trimmed.to_string(), steam_root));
                 }
             }
         }
+    }
+
+    // 2. Check CODEX / RUNE / SmartSteamEmu / OnlineFix emulator INI configs
+    if let Some(cfg) = detect_local_emu_config(executable_path) {
+        return Some((cfg.app_id, find_steam_root_from_path(exe)));
     }
 
     // 2. Check `.../steamapps/common/<GameDir>/...` and scan `steamapps/appmanifest_*.acf`
@@ -226,6 +413,8 @@ pub(crate) fn lookup_steam_appid_by_title(agent: &ureq::Agent, title: &str) -> O
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::extract_acf_field;
 
     #[test]
@@ -243,5 +432,41 @@ mod tests {
             extract_acf_field(sample, "installdir").as_deref(),
             Some("The Binding of Isaac Rebirth")
         );
+    }
+
+    #[test]
+    fn parses_codex_steam_emu_ini_with_bom_comments_and_username() {
+        let sample = "\u{feff}### Game Settings\r\n[Settings]\r\nAppId=1245620 # Elden Ring\r\nUserName=CODEX\r\nLanguage=english\r\n";
+        let parsed = super::parse_emu_ini_config(sample, true).unwrap();
+        assert_eq!(parsed.app_id, "1245620");
+        assert_eq!(parsed.user_name.as_deref(), Some("CODEX"));
+        assert!(parsed.is_codex_like);
+    }
+
+    #[test]
+    fn detects_local_emu_config_from_parent_or_nested_folder() {
+        let root = std::env::temp_dir().join(format!(
+            "xero_emu_cfg_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let exe_dir = root.join("Game").join("Binaries").join("Win64");
+        fs::create_dir_all(&exe_dir).unwrap();
+        let exe = exe_dir.join("game-Win64-Shipping.exe");
+        fs::write(&exe, "").unwrap();
+        let cfg_path = root.join("Game").join("steam_emu.ini");
+        fs::write(&cfg_path, "[Settings]\nAppId=286690\nUserName=PlayerOne\n").unwrap();
+
+        let found = super::detect_local_emu_config(&exe.to_string_lossy()).unwrap();
+        assert_eq!(found.app_id, "286690");
+        assert_eq!(found.user_name.as_deref(), Some("PlayerOne"));
+        assert!(found.is_codex_like);
+
+        let (id, _) = super::detect_local_steam_app_id(&exe.to_string_lossy()).unwrap();
+        assert_eq!(id, "286690");
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

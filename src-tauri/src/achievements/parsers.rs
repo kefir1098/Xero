@@ -57,6 +57,7 @@ fn parse_ini_bool(raw: &str) -> bool {
 /// Parses `.json` achievement files (Goldberg `achievements.json`, custom arrays, key->object maps,
 /// `{ achievements: [...] }`, or RetroArch/Steam cache JSON).
 pub fn parse_achievements_json(raw: &str) -> Result<Vec<ParsedAchievement>, String> {
+    let raw = raw.trim_start_matches('\u{feff}');
     let json: Value =
         serde_json::from_str(raw).map_err(|e| format!("Invalid JSON file: {e}"))?;
 
@@ -231,11 +232,49 @@ pub fn parse_achievements_json(raw: &str) -> Result<Vec<ParsedAchievement>, Stri
     Ok(out)
 }
 
-/// Parses `.ini` achievement files (CODEX / RUNE / SmartSteamEmu / Ali213 / custom INI).
+fn is_ini_header_list_section(name: &str) -> bool {
+    name.eq_ignore_ascii_case("SteamAchievements")
+        || name.eq_ignore_ascii_case("Achievements")
+        || name.eq_ignore_ascii_case("General")
+        || name.eq_ignore_ascii_case("Settings")
+}
+
+fn ini_has_known_tracker_header(raw: &str) -> bool {
+    raw.trim_start_matches('\u{feff}').lines().any(|line| {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') && trimmed.len() > 2 {
+            let sec = trimmed[1..trimmed.len() - 1].trim();
+            sec.eq_ignore_ascii_case("SteamAchievements") || sec.eq_ignore_ascii_case("Achievements")
+        } else {
+            false
+        }
+    })
+}
+
+fn upsert_parsed_achievement(
+    out: &mut Vec<ParsedAchievement>,
+    index_by_key: &mut HashMap<String, usize>,
+    item: ParsedAchievement,
+) {
+    let key = item.api_name.to_ascii_lowercase();
+    if let Some(&idx) = index_by_key.get(&key) {
+        out[idx] = item;
+    } else {
+        let idx = out.len();
+        index_by_key.insert(key, idx);
+        out.push(item);
+    }
+}
+
+/// Parses `.ini` achievement files (CODEX / RUNE / PLAZA / RELOADED / EMPRESS /
+/// OnlineFix / SmartSteamEmu / Ali213 / custom INI).
 pub fn parse_achievements_ini(raw: &str) -> Vec<ParsedAchievement> {
-    let mut sections: Vec<(String, HashMap<String, String>)> = Vec::new();
+    let raw = raw.trim_start_matches('\u{feff}');
+    let mut sections: Vec<(String, HashMap<String, String>, Vec<(String, String)>)> = Vec::new();
+    let mut loose_pairs: Vec<(String, String)> = Vec::new();
     let mut current_name: Option<String> = None;
     let mut current_map: HashMap<String, String> = HashMap::new();
+    let mut current_ordered: Vec<(String, String)> = Vec::new();
 
     for line in raw.lines() {
         let trimmed = line.trim();
@@ -244,23 +283,82 @@ pub fn parse_achievements_ini(raw: &str) -> Vec<ParsedAchievement> {
         }
         if trimmed.starts_with('[') && trimmed.ends_with(']') && trimmed.len() > 2 {
             if let Some(prev) = current_name.take() {
-                sections.push((prev, std::mem::take(&mut current_map)));
+                sections.push((
+                    prev,
+                    std::mem::take(&mut current_map),
+                    std::mem::take(&mut current_ordered),
+                ));
             }
             current_name = Some(trimmed[1..trimmed.len() - 1].trim().to_string());
         } else if let Some((k, v)) = trimmed.split_once('=') {
-            current_map.insert(k.trim().to_lowercase(), v.trim().to_string());
+            let key = k.trim().to_string();
+            let val = v.trim().to_string();
+            if current_name.is_some() {
+                current_map.insert(key.to_lowercase(), val.clone());
+                if !key.is_empty() {
+                    current_ordered.push((key, val));
+                }
+            } else if !key.is_empty() {
+                loose_pairs.push((key, val));
+            }
         }
     }
     if let Some(prev) = current_name.take() {
-        sections.push((prev, current_map));
+        sections.push((prev, current_map, current_ordered));
     }
 
     let mut out = Vec::new();
-    for (sec_name, kv) in sections {
-        // Skip header metadata sections like [SteamAchievements] if they only contain Count=N
-        if sec_name.eq_ignore_ascii_case("SteamAchievements")
-            || sec_name.eq_ignore_ascii_case("Settings")
-        {
+    let mut index_by_key: HashMap<String, usize> = HashMap::new();
+
+    // Pass 1: header/list sections ([SteamAchievements], [Achievements], [General], [Settings])
+    for (sec_name, _, ordered) in &sections {
+        if !is_ini_header_list_section(sec_name) {
+            continue;
+        }
+        for (orig_key, val) in ordered {
+            if orig_key.eq_ignore_ascii_case("count") {
+                continue;
+            }
+            if orig_key.chars().all(|c| c.is_ascii_digit()) {
+                let api_name = val.trim();
+                if api_name.is_empty() {
+                    continue;
+                }
+                upsert_parsed_achievement(
+                    &mut out,
+                    &mut index_by_key,
+                    ParsedAchievement {
+                        api_name: api_name.to_string(),
+                        title: api_name.to_string(),
+                        description: String::new(),
+                        icon_url: String::new(),
+                        unlocked: true,
+                        unlocked_at: None,
+                        rarity_percent: None,
+                    },
+                );
+            } else {
+                let unlocked = parse_ini_bool(val);
+                upsert_parsed_achievement(
+                    &mut out,
+                    &mut index_by_key,
+                    ParsedAchievement {
+                        api_name: orig_key.clone(),
+                        title: orig_key.clone(),
+                        description: String::new(),
+                        icon_url: String::new(),
+                        unlocked,
+                        unlocked_at: None,
+                        rarity_percent: None,
+                    },
+                );
+            }
+        }
+    }
+
+    // Pass 2: named sections ([ACH_ID]), overriding index-only entries when both exist
+    for (sec_name, kv, _) in sections {
+        if is_ini_header_list_section(&sec_name) {
             continue;
         }
 
@@ -286,27 +384,52 @@ pub fn parse_achievements_ini(raw: &str) -> Vec<ParsedAchievement> {
             .map(|v| parse_ini_bool(v))
             .unwrap_or(false);
 
-        let unlocked_at = kv
-            .get("unlocktime")
-            .or_else(|| kv.get("time"))
-            .and_then(|raw_ts| {
-                raw_ts
-                    .parse::<i64>()
-                    .ok()
-                    .filter(|&t| t > 0)
-                    .and_then(|ts| chrono::DateTime::from_timestamp(ts, 0))
-                    .map(|dt| dt.to_rfc3339())
-            });
+        let unlocked_at = if unlocked {
+            kv.get("unlocktime")
+                .or_else(|| kv.get("unlockedtime"))
+                .or_else(|| kv.get("time"))
+                .and_then(|raw_ts| {
+                    raw_ts
+                        .parse::<i64>()
+                        .ok()
+                        .filter(|&t| t > 0)
+                        .and_then(|ts| chrono::DateTime::from_timestamp(ts, 0))
+                        .map(|dt| dt.to_rfc3339())
+                })
+        } else {
+            None
+        };
 
-        out.push(ParsedAchievement {
-            api_name: sec_name,
-            title,
-            description,
-            icon_url: String::new(),
-            unlocked,
-            unlocked_at,
-            rarity_percent: None,
-        });
+        upsert_parsed_achievement(
+            &mut out,
+            &mut index_by_key,
+            ParsedAchievement {
+                api_name: sec_name,
+                title,
+                description,
+                icon_url: String::new(),
+                unlocked,
+                unlocked_at,
+                rarity_percent: None,
+            },
+        );
+    }
+
+    for (key, val) in loose_pairs {
+        let unlocked = parse_ini_bool(&val);
+        upsert_parsed_achievement(
+            &mut out,
+            &mut index_by_key,
+            ParsedAchievement {
+                api_name: key.clone(),
+                title: key,
+                description: String::new(),
+                icon_url: String::new(),
+                unlocked,
+                unlocked_at: None,
+                rarity_percent: None,
+            },
+        );
     }
 
     out
@@ -372,6 +495,116 @@ pub fn parse_achievements_csv_or_txt(raw: &str) -> Vec<ParsedAchievement> {
         }
     }
     out
+}
+
+/// Result of parsing an imported local achievement/tracker file.
+#[derive(Debug, Clone)]
+pub struct ParsedImportFile {
+    pub clean_path: String,
+    pub file_name: String,
+    pub achievements: Vec<ParsedAchievement>,
+    pub is_unlock_tracker: bool,
+}
+
+fn parse_ini_for_import(raw: &str, fname: &str) -> Result<(Vec<ParsedAchievement>, bool), String> {
+    let achievements = parse_achievements_ini(raw);
+    if achievements.is_empty() && !ini_has_known_tracker_header(raw) {
+        return Err(format!(
+            "No achievements could be parsed from '{fname}'. Supported formats: .json, .ini, .csv, .txt"
+        ));
+    }
+    let is_unlock_tracker = achievements.is_empty()
+        || !achievements.iter().any(|a| {
+            !a.description.trim().is_empty() && !a.title.trim().eq_ignore_ascii_case(&a.api_name)
+        });
+    Ok((achievements, is_unlock_tracker))
+}
+
+fn parse_json_for_import(raw: &str, fname: &str) -> Result<(Vec<ParsedAchievement>, bool), String> {
+    let clean_raw = raw.trim_start_matches('\u{feff}');
+    let root: Value =
+        serde_json::from_str(clean_raw).map_err(|e| format!("Invalid JSON file: {e}"))?;
+    let achievements = parse_achievements_json(clean_raw)?;
+
+    if achievements.is_empty() {
+        let is_empty_tracker = root.as_object().map_or(false, |m| m.is_empty())
+            || root.as_array().map_or(false, |a| a.is_empty());
+        if !is_empty_tracker {
+            return Err(format!(
+                "No achievements could be parsed from '{fname}'. Supported formats: .json, .ini, .csv, .txt"
+            ));
+        }
+        return Ok((achievements, true));
+    }
+
+    let is_unlock_tracker = root.is_object()
+        && !root.get("achievements").is_some_and(|v| v.is_array())
+        && !root.get("items").is_some_and(|v| v.is_array())
+        && !achievements
+            .iter()
+            .any(|a| !a.description.trim().is_empty() && !a.icon_url.trim().is_empty());
+
+    Ok((achievements, is_unlock_tracker))
+}
+
+/// Parses a user-selected or auto-discovered achievement/tracker file, distinguishing
+/// rich standalone schema lists from unlock-state trackers (including valid empty
+/// `[SteamAchievements]\nCount=0` INI or `{}` / `[]` Goldberg JSON files).
+pub fn parse_achievement_file_for_import(file_path: &str) -> Result<ParsedImportFile, String> {
+    let clean_path = strip_verbatim_prefix(Path::new(file_path.trim()));
+    let path = Path::new(&clean_path);
+    if !path.is_file() {
+        return Err(format!("Achievement file does not exist: {clean_path}"));
+    }
+
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read achievement file: {e}"))?;
+
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_lowercase())
+        .unwrap_or_default();
+
+    let fname = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("file")
+        .to_string();
+
+    let (mut achievements, is_unlock_tracker) = match ext.as_str() {
+        "json" => parse_json_for_import(&raw, &fname)?,
+        "ini" | "cfg" | "dat" => parse_ini_for_import(&raw, &fname)?,
+        "csv" | "txt" => {
+            let parsed = parse_achievements_csv_or_txt(&raw);
+            if parsed.is_empty() {
+                return Err(format!(
+                    "No achievements could be parsed from '{fname}'. Supported formats: .json, .ini, .csv, .txt"
+                ));
+            }
+            (parsed, false)
+        }
+        _ => {
+            let trimmed = raw.trim_start_matches('\u{feff}').trim_start();
+            if trimmed.starts_with('{')
+                || (trimmed.starts_with('[') && serde_json::from_str::<Value>(trimmed).is_ok())
+            {
+                parse_json_for_import(&raw, &fname)?
+            } else {
+                parse_ini_for_import(&raw, &fname)?
+            }
+        }
+    };
+
+    let mut seen = HashSet::new();
+    achievements.retain(|a| seen.insert(a.api_name.to_lowercase()));
+
+    Ok(ParsedImportFile {
+        clean_path,
+        file_name: fname,
+        achievements,
+        is_unlock_tracker,
+    })
 }
 
 /// Loads achievements directly from a user-selected or auto-discovered local file.
@@ -603,6 +836,49 @@ mod tests {
         assert_eq!(parsed[0].title, "First Step");
         assert!(parsed[0].unlocked);
         assert!(!parsed[1].unlocked);
+    }
+
+    #[test]
+    fn parses_codex_indexed_and_section_merge_ini() {
+        let ini = "\u{feff}[SteamAchievements]\r\nCount=2\r\n00000=ACH_ALPHA\r\n00001=ACH_BETA\r\n\r\n[ACH_ALPHA]\r\nAchieved=1\r\nUnlockTime=1700000000\r\n\r\n[ACH_BETA]\r\nAchieved=0\r\n";
+        let parsed = parse_achievements_ini(ini);
+        assert_eq!(parsed.len(), 2);
+
+        let alpha = parsed.iter().find(|a| a.api_name == "ACH_ALPHA").unwrap();
+        assert!(alpha.unlocked);
+        assert!(alpha.unlocked_at.is_some());
+
+        let beta = parsed.iter().find(|a| a.api_name == "ACH_BETA").unwrap();
+        assert!(!beta.unlocked);
+        assert!(beta.unlocked_at.is_none());
+    }
+
+    #[test]
+    fn import_parser_accepts_empty_count_zero_ini_and_empty_goldberg_json() {
+        let dir = std::env::temp_dir().join(format!(
+            "xero_import_parser_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let ini_path = dir.join("achievements.ini");
+        std::fs::write(&ini_path, "\u{feff}[SteamAchievements]\r\nCount=0\r\n").unwrap();
+        let ini_parsed =
+            super::parse_achievement_file_for_import(&ini_path.to_string_lossy()).unwrap();
+        assert!(ini_parsed.achievements.is_empty());
+        assert!(ini_parsed.is_unlock_tracker);
+
+        let json_path = dir.join("achievements.json");
+        std::fs::write(&json_path, "{}").unwrap();
+        let json_parsed =
+            super::parse_achievement_file_for_import(&json_path.to_string_lossy()).unwrap();
+        assert!(json_parsed.achievements.is_empty());
+        assert!(json_parsed.is_unlock_tracker);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

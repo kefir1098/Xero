@@ -337,4 +337,57 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn creating_codex_ini_after_start_emits_first_unlock() {
+        let dir = std::env::temp_dir().join(format!(
+            "aw_codex_create_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("achievements.ini");
+
+        let watcher = AchievementWatcher::new(WatcherConfig {
+            mode: WatcherMode::AlwaysOn,
+            debounce_ms: 200,
+            poll_interval_ms: 60,
+            queue_interval_ms: 20,
+            ..Default::default()
+        });
+
+        let unlocked_apis: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let apis_ref = Arc::clone(&unlocked_apis);
+        watcher.on_event(move |ev| {
+            if let WatcherEvent::AchievementUnlocked(u) = ev {
+                apis_ref.lock().unwrap().push(u.api_name);
+            }
+        });
+
+        // Target does not exist on disk yet when watching starts.
+        watcher.add_watch_path(WatchTarget {
+            id: "game-codex".to_string(),
+            game_title: "CODEX Game".to_string(),
+            steam_app_id: None,
+            path: file.clone(),
+        });
+        watcher.start();
+
+        // Allow initial poll to record empty baseline for missing file.
+        std::thread::sleep(Duration::from_millis(160));
+        assert!(unlocked_apis.lock().unwrap().is_empty());
+
+        // Game unlocks first achievement and creates achievements.ini.
+        fs::write(&file, "[SteamAchievements]\r\nCount=1\r\n00000=ACH_FIRST\r\n").unwrap();
+
+        std::thread::sleep(Duration::from_millis(450));
+        watcher.stop();
+
+        let captured = unlocked_apis.lock().unwrap().clone();
+        assert_eq!(captured, vec!["ACH_FIRST".to_string()]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

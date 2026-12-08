@@ -45,26 +45,11 @@ pub fn discover_local_achievement_file(executable_path: &str) -> Option<PathBuf>
         }
     }
 
-    // Check %APPDATA% Goldberg / GSE Saves / SmartSteamEmu if steam_appid is known
+    // Check standard Windows emulator save folders across all known roots once App ID is known
     if let Some((appid, _)) = detect_local_steam_app_id(executable_path) {
-        if let Ok(appdata) = std::env::var("APPDATA") {
-            let base = PathBuf::from(&appdata);
-            for folder in ["Goldberg SteamEmu Saves", "GSE Saves", "SmartSteamEmu"] {
-                for fname in ["achievements.json", "achievements.ini"] {
-                    let p = base.join(folder).join(&appid).join(fname);
-                    if p.is_file() {
-                        return Some(p);
-                    }
-                }
-            }
-        }
-        if let Ok(public_dir) = std::env::var("PUBLIC") {
-            let base = PathBuf::from(&public_dir).join("Documents").join("Steam");
-            for sub in ["CODEX", "RUNE", "EMPRESS", "SKIDROW"] {
-                let p = base.join(sub).join(&appid).join("achievements.ini");
-                if p.is_file() {
-                    return Some(p);
-                }
+        for source in achievement_watcher::discover_achievement_files(&appid, exe.parent()) {
+            if source.kind == achievement_watcher::DiscoveredSourceKind::UnlockFile {
+                return Some(source.path);
             }
         }
     }

@@ -220,14 +220,14 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
           // Focused card sits centered at Z = 0, scale = 1.0, and +14° showcase angle so the 3D spine & disc read cleanly.
           const tz = -(1 - focusBell) * 64 - Math.max(0, absOffset - 1) * 26;
 
-          // True mirrored rotation: left-side cases are the same showcase angle
-          // with the opposite sign, so their inner (right) spine faces the camera
-          // exactly like the right-side cases' inner (left) spine does.
-          // Use the logical side (not the fractional offset) so the spring's
-          // tiny overshoot can't flip the centered card back and forth.
-          const isLeftOfCenter = index < clampedFocus;
-          const sideSign = isLeftOfCenter ? -1 : 1;
-          const ry = sideSign * (14 + Math.min(1, absOffset) * 8);
+          // Physical keep-cases always keep their spine on the left and opening clasp on the right:
+          // - Right-side shelf cards angle +22° (showing their left spine)
+          // - Center card sits at +14° (front door hinges open -9° to release the disc)
+          // - Left-side shelf cards smoothly rotate to -22° (showing their right opening clasp & thumb-notch)
+          const ry =
+            offset >= 0
+              ? 14 + Math.min(1, offset) * 8
+              : 14 + Math.max(-1, offset) * 36;
           const rx = focusBell * 1.5;
 
           // Focused card is full size; neighbors shrink to 85%.
@@ -301,7 +301,6 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
                   variant="case3d"
                   showDisc={showDisc}
                   isSpinningFast={isLaunching}
-                  mirrored={isLeftOfCenter}
                 />
               </div>
             </div>

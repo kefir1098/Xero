@@ -79,14 +79,15 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
         </div>
 
         <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
-          Enable Goldberg Auto-Tracking?
+          Enable Auto-Tracking?
         </h2>
 
         <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
           XERO will back up the original Steam API DLL for <b>“{game.title}”</b> as{" "}
           <code className="font-mono text-[11px]">.xero_backup</code>, copy your
-          local Goldberg DLL, and create{" "}
-          <code className="font-mono text-[11px]">steam_settings/steam_appid.txt</code>.
+          local Goldberg or CODEX DLL, and configure{" "}
+          <code className="font-mono text-[11px]">steam_settings/steam_appid.txt</code>{" "}
+          or <code className="font-mono text-[11px]">steam_emu.ini</code>.
           You can restore the original state anytime in 1 click.
         </p>
 
@@ -152,7 +153,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           </div>
           <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
             <div className="truncate font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-              {sourceDir || "No local Goldberg folder selected"}
+              {sourceDir || "No local Goldberg / CODEX folder selected"}
             </div>
             {inspection.dlls.map((dll) => (
               <div key={dll.path} className="min-w-0">
@@ -161,7 +162,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
                 </div>
                 {!dll.sourceAvailable && (
                   <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
-                    {dll.fileName} is missing from the selected Goldberg folder.
+                    {dll.fileName} is missing from the selected folder.
                   </div>
                 )}
               </div>

@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use rusqlite::Connection;
 use tauri::{AppHandle, State};
 
-use crate::achievements::{detect_local_steam_app_id, load_achievements_from_file};
+use crate::achievements::detect_local_steam_app_id;
 use crate::assets::{import_artwork_file, read_managed_artwork_data_url, strip_verbatim_prefix};
 use crate::cover_finder::find_and_store_game_artwork;
 use crate::db;
@@ -416,16 +416,9 @@ pub async fn import_achievements_from_file(
     game_id: String,
     file_path: String,
 ) -> Result<GameAchievementsResponse, String> {
-    let db = Arc::clone(&state.db);
     let bridge = Arc::clone(&state.achievement_bridge);
     tauri::async_runtime::spawn_blocking(move || {
-        let bundle = load_achievements_from_file(&file_path)?;
-        let conn = db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        let (game, achievements) = db::store_loaded_achievements(&conn, &game_id, &bundle)?;
-        bridge.register_game(&game);
-        Ok(GameAchievementsResponse { game, achievements })
+        bridge.import_achievements_from_file(&game_id, &file_path)
     })
     .await
     .map_err(|e| format!("Import achievements from file failed: {e}"))?
@@ -526,7 +519,7 @@ pub fn enable_goldberg_setup(
 
     let source = goldberg_source_dir.trim();
     if source.is_empty() {
-        return Err("Select a local Goldberg DLL folder in Settings first.".to_string());
+        return Err("Select a local Goldberg or CODEX folder in Settings first.".to_string());
     }
 
     let game_dir = resolve_game_dir(&game)?;
@@ -590,9 +583,13 @@ pub fn restore_original_steam_api(
     let outcome = goldberg_setup::restore_original_steam_api(&game_dir)?;
 
     let old_app_id = goldberg_setup::app_id_from_save_path(&game.achievement_file_path)
+        .or_else(|| {
+            let id = inspected_app_id(&game);
+            (!id.is_empty()).then_some(id)
+        })
         .and_then(|id| id.parse::<u32>().ok());
 
-    let updated = if goldberg_setup::is_goldberg_save_path(&game.achievement_file_path) {
+    let updated = if goldberg_setup::is_managed_emu_save_path(&game.achievement_file_path) {
         let conn = state
             .db
             .lock()

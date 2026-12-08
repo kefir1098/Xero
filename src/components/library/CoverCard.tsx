@@ -9,18 +9,12 @@ interface CoverCardProps {
   isFocused: boolean;
   /** `flat` = simple artwork tile; `case3d` = extruded keep-case + disc. */
   variant?: "flat" | "case3d";
-  /** Slide the disc out of the case (hover/focus). */
+  /** Hinge the case slightly open and slide out the disc (focused shelf item). */
   showDisc?: boolean;
   /** Omit the protruding optical disc entirely (e.g. in dense Grid layouts). */
   hideDisc?: boolean;
   /** Spin the disc very fast while the game is launching. */
   isSpinningFast?: boolean;
-  /**
-   * Mirror the case's 3D geometry horizontally (spine on the right edge) for
-   * left-side carousel cards, so both sides of the shelf look identical.
-   * The front artwork is NOT mirrored.
-   */
-  mirrored?: boolean;
 }
 
 /** Thickness of the simulated plastic game case in CSS pixels. */
@@ -44,7 +38,6 @@ export const CoverCard: React.FC<CoverCardProps> = ({
   showDisc = false,
   hideDisc = false,
   isSpinningFast = false,
-  mirrored = false,
 }) => {
   const [imgError, setImgError] = useState(false);
   // Cursor-relative glare position (percentages) for the glossy case finish.
@@ -179,56 +172,94 @@ export const CoverCard: React.FC<CoverCardProps> = ({
         }`}
       />
 
-      {/* 1. BACK POLYCARBONATE KEEP-CASE SHELL (exact inset-0 so corners align 1:1 with spine & front) */}
+      {/* 1. BACK POLYCARBONATE KEEP-CASE SHELL (z = -8px, left spine hinge, right opening clasp) */}
       <div
         aria-hidden
         style={{
           transform: `translateZ(-${HALF_DEPTH_PX}px)`,
         }}
-        className={`xero-crisp-3d pointer-events-none absolute inset-0 bg-gradient-to-br from-[#2b3240] via-[#1c212b] to-[#12161d] shadow-[0_20px_42px_-12px_rgba(15,23,42,0.38)] ${
-          mirrored
-            ? "rounded-l-[11px] rounded-r-[3px]"
-            : "rounded-l-[3px] rounded-r-[11px]"
-        }`}
+        className="xero-crisp-3d pointer-events-none absolute inset-0 rounded-l-[3px] rounded-r-[8px] bg-gradient-to-br from-[#2b3240] via-[#1c212b] to-[#12161d] shadow-[0_20px_42px_-12px_rgba(15,23,42,0.38)]"
       />
 
-      {/* 2. TOP & BOTTOM POLYCARBONATE CASE CAPS (closes the 3D box seamlessly with zero corner notches) */}
+      {/* 1b. INNER DISC TRAY SURFACE (z = -7px, visible through the open right clasp gap) */}
       <div
         aria-hidden
         style={{
-          height: `${CASE_DEPTH_PX}px`,
-          top: `-${HALF_DEPTH_PX}px`,
-          transform: "rotateX(90deg)",
+          transform: "translateZ(-7px)",
         }}
-        className={`xero-crisp-3d pointer-events-none absolute inset-x-0 bg-gradient-to-b from-[#3b4454] to-[#232935] ${
-          mirrored
-            ? "rounded-l-[8px] rounded-r-[2px]"
-            : "rounded-l-[2px] rounded-r-[8px]"
-        }`}
+        className="xero-crisp-3d pointer-events-none absolute inset-[2px] flex items-center justify-center rounded-l-[2px] rounded-r-[7px] bg-[#10131b] shadow-[inset_0_0_16px_rgba(0,0,0,0.75)]"
+      >
+        <div className="flex aspect-square w-[82%] items-center justify-center rounded-full border border-white/[0.06] bg-black/25">
+          <div className="h-7 w-7 rounded-full border border-white/[0.08] bg-[#1a202c]/80" />
+        </div>
+      </div>
+
+      {/* 2. BACK-HALF POLYCARBONATE WALLS (z ∈ [-8px, -2px], depth 6px centered at z = -5px) */}
+      <div
+        aria-hidden
+        style={{
+          height: "6px",
+          top: "-3px",
+          left: 0,
+          right: "4px",
+          transform: "translateZ(-5px) rotateX(90deg)",
+        }}
+        className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#343c4b] to-[#202632]"
       />
       <div
         aria-hidden
         style={{
-          height: `${CASE_DEPTH_PX}px`,
-          bottom: `-${HALF_DEPTH_PX}px`,
-          transform: "rotateX(-90deg)",
+          height: "6px",
+          bottom: "-3px",
+          left: 0,
+          right: "4px",
+          transform: "translateZ(-5px) rotateX(-90deg)",
         }}
-        className={`xero-crisp-3d pointer-events-none absolute inset-x-0 bg-gradient-to-b from-[#1e232e] to-[#141820] ${
-          mirrored
-            ? "rounded-l-[8px] rounded-r-[2px]"
-            : "rounded-l-[2px] rounded-r-[8px]"
-        }`}
+        className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#1e232e] to-[#13171f]"
       />
+      {/* Back-half right opening rim + rear thumb-notch recess */}
+      <div
+        aria-hidden
+        style={{
+          width: "6px",
+          right: "-3px",
+          top: "4px",
+          bottom: "4px",
+          transform: "translateZ(-5px) rotateY(90deg)",
+        }}
+        className="xero-crisp-3d pointer-events-none absolute overflow-hidden bg-gradient-to-r from-[#232935] to-[#161a23]"
+      >
+        <div className="absolute inset-x-0 top-1/2 h-14 -translate-y-1/2 border-y border-white/12 bg-gradient-to-b from-black/55 via-black/75 to-black/55" />
+      </div>
 
-      {/* 3. ULTRA-CRISP VECTOR-MASKED 3D OPTICAL GAME DISC (Z = 0px, emerges out right edge of case) */}
+      {/* 2b. RECESSED CENTER OPENING SEAM WALL (prevents light leak when box is closed) */}
+      <div
+        aria-hidden
+        style={{
+          width: "4px",
+          right: "-1px",
+          top: "5px",
+          bottom: "5px",
+          transform: "translateZ(-0.5px) rotateY(90deg)",
+          opacity: showDisc ? 0 : 1,
+          transition: "opacity 220ms ease",
+        }}
+        className="xero-crisp-3d pointer-events-none absolute overflow-hidden bg-[#07090e]"
+      >
+        <div className="absolute inset-x-0 top-1/2 h-14 -translate-y-1/2 bg-black/80" />
+      </div>
+
+      {/* 3. ULTRA-CRISP VECTOR-MASKED 3D OPTICAL GAME DISC (z = +0.5px, tucked inside closed box, glides out right opening when focused) */}
       {!hideDisc && (
       <div
         aria-hidden
         style={{
           transform: showDisc
-            ? "translate3d(42%, -50%, 0px)"
-            : "translate3d(2%, -50%, 0px)",
-          transition: "transform 560ms cubic-bezier(0.16, 1, 0.3, 1)",
+            ? "translate3d(44%, -50%, 0.5px)"
+            : "translate3d(-10%, -50%, 0.5px)",
+          opacity: showDisc ? 1 : 0,
+          transition:
+            "transform 560ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms ease",
         }}
         className="pointer-events-none absolute top-1/2 right-1 aspect-square w-[84%] drop-shadow-[0_12px_22px_rgba(15,23,42,0.28)]"
       >
@@ -334,21 +365,13 @@ export const CoverCard: React.FC<CoverCardProps> = ({
       </div>
       )}
 
-      {/* 4. SEAMLESS 3D EXTRUDED SPINE (0.5px overlap prevents white seam lines).
-          Mirrored cards put the spine on the right (inner) edge instead. */}
+      {/* 4. SEAMLESS 3D EXTRUDED LEFT SPINE (0.5px overlap prevents white seam lines) */}
       <div
         aria-hidden
         style={{
           width: `${CASE_DEPTH_PX + 1}px`,
-          ...(mirrored
-            ? {
-                right: `-${HALF_DEPTH_PX + 0.5}px`,
-                transform: "rotateY(90deg)",
-              }
-            : {
-                left: `-${HALF_DEPTH_PX + 0.5}px`,
-                transform: "rotateY(-90deg)",
-              }),
+          left: `-${HALF_DEPTH_PX + 0.5}px`,
+          transform: "rotateY(-90deg)",
           background: theme.coverGradient,
         }}
         className="xero-crisp-3d pointer-events-none absolute inset-y-0 overflow-hidden"
@@ -358,18 +381,10 @@ export const CoverCard: React.FC<CoverCardProps> = ({
             src={coverUrl}
             alt=""
             draggable={false}
-            className={`absolute inset-0 h-full w-full scale-150 object-cover opacity-45 blur-[2px] ${
-              mirrored ? "object-right" : "object-left"
-            }`}
+            className="absolute inset-0 h-full w-full scale-150 object-cover object-left opacity-45 blur-[2px]"
           />
         )}
-        <div
-          className={`absolute inset-0 ${
-            mirrored
-              ? "bg-gradient-to-l from-[#1c222d]/85 via-[#171c26]/70 to-[#262d3b]/80"
-              : "bg-gradient-to-r from-[#1c222d]/85 via-[#171c26]/70 to-[#262d3b]/80"
-          }`}
-        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#1c222d]/85 via-[#171c26]/70 to-[#262d3b]/80" />
 
         <div className="relative z-10 flex h-full w-full flex-col items-center justify-between py-3">
           <span className="rounded-[2px] bg-white/90 px-0.5 py-[1px] text-[6px] font-black tracking-tighter text-slate-900">
@@ -385,64 +400,109 @@ export const CoverCard: React.FC<CoverCardProps> = ({
         </div>
       </div>
 
-      {/* 5. FRONT KEEP-CASE ARTWORK SLEEVE (Z = +8px, clean bevel without outer notch) */}
+      {/* 5. HINGED FRONT COVER DOOR (pivots around left spine hinge when focused so the right opening parts naturally) */}
       <div
         style={{
-          transform: `translateZ(${HALF_DEPTH_PX}px)`,
-          backfaceVisibility: "hidden",
-          background: theme.coverGradient,
+          transformOrigin: "0% 50%",
+          transform: showDisc
+            ? `translateZ(${HALF_DEPTH_PX}px) rotateY(-9deg)`
+            : `translateZ(${HALF_DEPTH_PX}px) rotateY(0deg)`,
+          transition: "transform 520ms cubic-bezier(0.16, 1, 0.3, 1)",
         }}
-        className={`xero-crisp-3d relative h-full w-full overflow-hidden transition-shadow duration-300 ${
-          mirrored
-            ? "rounded-l-[11px] rounded-r-[3px]"
-            : "rounded-l-[3px] rounded-r-[11px]"
-        } ${isFocused ? "shadow-[0_8px_28px_rgba(240,98,82,0.24)]" : ""}`}
+        className="aurora-preserve-3d relative h-full w-full"
       >
-        {renderArtworkSurface()}
-
-        {/* Subtle Dark-Plastic Hinge Fold Line on the spine-facing edge */}
+        {/* Front-half top lip */}
         <div
-          className={`pointer-events-none absolute inset-y-0 w-[5px] ${
-            mirrored
-              ? "right-0 bg-gradient-to-l from-black/35 via-white/15 to-transparent"
-              : "left-0 bg-gradient-to-r from-black/35 via-white/15 to-transparent"
-          }`}
+          aria-hidden
+          style={{
+            height: "7px",
+            top: "-3.5px",
+            left: 0,
+            right: "4px",
+            transform: "translateZ(-3.5px) rotateX(90deg)",
+          }}
+          className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#3b4454] to-[#272e3b]"
+        />
+        {/* Front-half bottom lip */}
+        <div
+          aria-hidden
+          style={{
+            height: "7px",
+            bottom: "-3.5px",
+            left: 0,
+            right: "4px",
+            transform: "translateZ(-3.5px) rotateX(-90deg)",
+          }}
+          className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#202632] to-[#161a23]"
+        />
+        {/* Front-half right opening rim + front thumb-notch recess */}
+        <div
+          aria-hidden
+          style={{
+            width: "7px",
+            right: "-3.5px",
+            top: "4px",
+            bottom: "4px",
+            transform: "translateZ(-3.5px) rotateY(90deg)",
+          }}
+          className="xero-crisp-3d pointer-events-none absolute overflow-hidden bg-gradient-to-r from-[#303848] to-[#1e2430]"
+        >
+          <div className="absolute inset-x-0 top-1/2 h-14 -translate-y-1/2 border-y border-white/15 bg-gradient-to-b from-black/50 via-black/70 to-black/50" />
+        </div>
+
+        {/* Front door interior plastic backface */}
+        <div
+          aria-hidden
+          style={{
+            transform: "translateZ(-0.5px) rotateY(180deg)",
+            backfaceVisibility: "hidden",
+          }}
+          className="xero-crisp-3d pointer-events-none absolute inset-0 rounded-l-[3px] rounded-r-[8px] bg-[#12161f]"
         />
 
-        {/* Glossy Polycarbonate Outer Glare */}
-        {glare ? (
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background: `radial-gradient(circle at ${glare.gx}% ${glare.gy}%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.07) 38%, transparent 68%)`,
-            }}
-          />
-        ) : (
-          <div
-            className={`aurora-cover-sheen pointer-events-none absolute inset-0 transition-opacity duration-300 ${
-              isFocused ? "opacity-85" : "opacity-40"
-            }`}
-          />
-        )}
-
-        {/* Crisp Inner Glass Rim */}
+        {/* Front cover artwork sleeve */}
         <div
-          className={`pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/30 ${
-            mirrored
-              ? "rounded-l-[11px] rounded-r-[3px]"
-              : "rounded-l-[3px] rounded-r-[11px]"
+          style={{
+            backfaceVisibility: "hidden",
+            background: theme.coverGradient,
+          }}
+          className={`xero-crisp-3d relative h-full w-full overflow-hidden rounded-l-[3px] rounded-r-[8px] transition-shadow duration-300 ${
+            isFocused ? "shadow-[0_8px_28px_rgba(240,98,82,0.24)]" : ""
           }`}
-        />
+        >
+          {renderArtworkSurface()}
 
-        {game.isFavorite && (
-          <div
-            className={`absolute top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 shadow-sm ring-1 ring-white/35 backdrop-blur-xs ${
-              mirrored ? "left-2.5" : "right-2.5"
-            }`}
-          >
-            <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
-          </div>
-        )}
+          {/* Dark-Plastic Spine Hinge Fold Line on the left edge */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-[5px] bg-gradient-to-r from-black/35 via-white/15 to-transparent" />
+
+          {/* Subtle Molded Opening Bevel on the right edge */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-gradient-to-l from-black/25 via-white/10 to-transparent" />
+
+          {/* Glossy Polycarbonate Outer Glare */}
+          {glare ? (
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: `radial-gradient(circle at ${glare.gx}% ${glare.gy}%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.07) 38%, transparent 68%)`,
+              }}
+            />
+          ) : (
+            <div
+              className={`aurora-cover-sheen pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                isFocused ? "opacity-85" : "opacity-40"
+              }`}
+            />
+          )}
+
+          {/* Crisp Inner Glass Rim */}
+          <div className="pointer-events-none absolute inset-0 rounded-l-[3px] rounded-r-[8px] ring-1 ring-inset ring-white/30" />
+
+          {game.isFavorite && (
+            <div className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 shadow-sm ring-1 ring-white/35 backdrop-blur-xs">
+              <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

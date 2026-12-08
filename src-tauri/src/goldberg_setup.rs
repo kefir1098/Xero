@@ -25,7 +25,9 @@ use crate::models::{GoldbergSourceValidation, SteamApiDllInfo, SteamApiInspectio
 
 pub const STEAM_API_DLL: &str = "steam_api.dll";
 pub const STEAM_API64_DLL: &str = "steam_api64.dll";
+pub const STEAM_EMU_INI: &str = "steam_emu.ini";
 pub const BACKUP_SUFFIX: &str = ".xero_backup";
+const XERO_MANAGED_EMU_INI_MARKER: &str = "# XERO-MANAGED-STEAM-EMU-INI";
 /// Maximum directory nesting below the game root (e.g.
 /// `Engine/Binaries/Win64`).
 const MAX_SEARCH_DEPTH: usize = 3;
@@ -108,13 +110,17 @@ pub fn validate_goldberg_source_dir(dir: &Path) -> GoldbergSourceValidation {
     let exists = is_local_dir_no_symlink(check_path);
     let has_api32 = exists && is_regular_file_no_symlink(&check_path.join(STEAM_API_DLL));
     let has_api64 = exists && is_regular_file_no_symlink(&check_path.join(STEAM_API64_DLL));
+    let is_codex = exists && is_regular_file_no_symlink(&check_path.join(STEAM_EMU_INI));
     let valid = has_api32 || has_api64;
 
-    let status_label = match (has_api32, has_api64) {
-        (true, true) => "Ready (32-bit & 64-bit)",
-        (false, true) => "Ready (64-bit only)",
-        (true, false) => "Ready (32-bit only)",
-        (false, false) => "No steam_api DLL found",
+    let status_label = match (valid, is_codex, has_api32, has_api64) {
+        (true, true, true, true) => "Ready · CODEX (32-bit & 64-bit)",
+        (true, true, false, true) => "Ready · CODEX (64-bit only)",
+        (true, true, true, false) => "Ready · CODEX (32-bit only)",
+        (true, false, true, true) => "Ready (32-bit & 64-bit)",
+        (true, false, false, true) => "Ready (64-bit only)",
+        (true, false, true, false) => "Ready (32-bit only)",
+        _ => "No steam_api DLL found",
     }
     .to_string();
 
@@ -215,9 +221,9 @@ pub fn inspect_game_steam_api(
     })
 }
 
-/// Backs up the original DLL(s), copies the matching Goldberg DLL(s) from the
-/// user's source folder, writes `steam_settings/steam_appid.txt`, and returns
-/// the Goldberg save paths that should be registered with the watcher.
+/// Backs up the original DLL(s), copies the matching Goldberg or CODEX DLL(s)
+/// from the user's source folder, writes `steam_settings/steam_appid.txt` (Goldberg)
+/// or configures `steam_emu.ini` (CODEX), and returns save paths to watch.
 ///
 /// Aborts without touching anything when no original DLL exists, the matching
 /// source DLL is missing, or a `*.xero_backup` already exists.
@@ -227,19 +233,32 @@ pub fn enable_goldberg_setup(
     goldberg_source_dir: &Path,
 ) -> Result<GoldbergSetupOutcome, String> {
     let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
-    enable_goldberg_setup_in(game_dir, app_id, goldberg_source_dir, appdata.as_deref())
+    let public = std::env::var_os("PUBLIC").map(PathBuf::from);
+    let programdata = std::env::var_os("PROGRAMDATA").map(PathBuf::from);
+    let userprofile = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    enable_setup_in_roots(
+        game_dir,
+        app_id,
+        goldberg_source_dir,
+        appdata.as_deref(),
+        public.as_deref(),
+        programdata.as_deref(),
+        userprofile.as_deref(),
+    )
 }
 
-/// Restores every `*.xero_backup` DLL and the optional `steam_appid.txt`.
+/// Restores every `*.xero_backup` DLL and any backed-up `steam_appid.txt` or
+/// `steam_emu.ini` files.
 ///
-/// A `steam_appid.txt` is only removed when no backup of it exists — enable
-/// always backs up a pre-existing file, so an un-backed-up copy was created by
-/// Xero.
+/// Files created by Xero without a pre-existing backup are only removed when
+/// Xero knows it created them (`steam_settings/steam_appid.txt` with no backup,
+/// or `steam_emu.ini` carrying Xero's header marker).
 pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutcome, String> {
     validate_local_dir(game_dir, "Game folder")?;
 
     let mut dll_backups: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut app_id_backups: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut emu_ini_backups: Vec<(PathBuf, PathBuf)> = Vec::new();
 
     for backup in find_backups(game_dir) {
         let Some(original) = original_from_backup(&backup) else {
@@ -253,14 +272,20 @@ pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutc
             dll_backups.push((backup, original));
         } else if name.eq_ignore_ascii_case("steam_appid.txt") {
             app_id_backups.push((backup, original));
+        } else if name.eq_ignore_ascii_case(STEAM_EMU_INI) {
+            emu_ini_backups.push((backup, original));
         }
     }
 
-    if dll_backups.is_empty() && app_id_backups.is_empty() {
+    if dll_backups.is_empty() && app_id_backups.is_empty() && emu_ini_backups.is_empty() {
         return Err("No Xero backup files were found in the game folder.".to_string());
     }
 
     let backed_up_app_ids: Vec<PathBuf> = app_id_backups
+        .iter()
+        .map(|(_, original)| original.clone())
+        .collect();
+    let backed_up_emu_inis: Vec<PathBuf> = emu_ini_backups
         .iter()
         .map(|(_, original)| original.clone())
         .collect();
@@ -285,8 +310,17 @@ pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutc
             .map_err(|e| format!("Failed to restore steam_appid.txt: {e}"))?;
     }
 
-    // Remove Xero-created steam_appid.txt files next to the restored DLLs and
-    // in the game root. Files that were backed up are left alone above.
+    // Put back every pre-existing steam_emu.ini Xero backed up.
+    for (backup, original) in &emu_ini_backups {
+        if original.exists() {
+            let _ = fs::remove_file(original);
+        }
+        fs::rename(backup, original)
+            .map_err(|e| format!("Failed to restore steam_emu.ini: {e}"))?;
+    }
+
+    // Remove Xero-created steam_appid.txt / managed steam_emu.ini files next to the
+    // restored DLLs and in the game root. Backed-up files are left untouched above.
     let mut candidate_dirs: Vec<PathBuf> = vec![game_dir.to_path_buf()];
     for (_, original) in &dll_backups {
         if let Some(parent) = original.parent() {
@@ -302,23 +336,38 @@ pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutc
     let mut removed_app_id_file = false;
     for dir in &candidate_dirs {
         let steam_settings_dir = dir.join("steam_settings");
-        if is_symlink(&steam_settings_dir) {
-            continue;
+        if !is_symlink(&steam_settings_dir) {
+            let app_id_file = steam_settings_dir.join("steam_appid.txt");
+            if is_regular_file_no_symlink(&app_id_file)
+                && !backed_up_app_ids
+                    .iter()
+                    .any(|restored| same_path(restored, &app_id_file))
+                && fs::remove_file(&app_id_file).is_ok()
+            {
+                removed_app_id_file = true;
+                // Remove `steam_settings` only if it is now completely empty.
+                let _ = fs::remove_dir(&steam_settings_dir);
+            }
         }
-        let app_id_file = steam_settings_dir.join("steam_appid.txt");
-        if !is_regular_file_no_symlink(&app_id_file) {
-            continue;
-        }
-        if backed_up_app_ids
-            .iter()
-            .any(|restored| same_path(restored, &app_id_file))
+
+        let emu_ini_file = dir.join(STEAM_EMU_INI);
+        if is_regular_file_no_symlink(&emu_ini_file)
+            && !backed_up_emu_inis
+                .iter()
+                .any(|restored| same_path(restored, &emu_ini_file))
         {
-            continue;
-        }
-        if fs::remove_file(&app_id_file).is_ok() {
-            removed_app_id_file = true;
-            // Remove `steam_settings` only if it is now completely empty.
-            let _ = fs::remove_dir(&steam_settings_dir);
+            if let Ok(raw) = fs::read_to_string(&emu_ini_file) {
+                let first_line = raw
+                    .trim_start_matches('\u{feff}')
+                    .lines()
+                    .next()
+                    .map(str::trim);
+                if first_line == Some(XERO_MANAGED_EMU_INI_MARKER)
+                    && fs::remove_file(&emu_ini_file).is_ok()
+                {
+                    removed_app_id_file = true;
+                }
+            }
         }
     }
 
@@ -353,38 +402,186 @@ pub fn is_goldberg_save_path(path: &str) -> bool {
     lower.contains("goldberg steamemu saves") || lower.contains("gse saves")
 }
 
-/// Extracts a numeric App ID from a `...\<app_id>\achievements.json` path.
-pub fn app_id_from_save_path(path: &str) -> Option<String> {
-    let parent = Path::new(path.trim()).parent()?;
-    let name = parent.file_name()?.to_str()?;
-    if !name.is_empty() && name.chars().all(|c| c.is_ascii_digit()) {
-        Some(name.to_string())
-    } else {
-        None
+/// Conventional CODEX save paths for an App ID across Windows roots.
+pub fn codex_save_paths(app_id: &str, user_name: Option<&str>) -> Vec<PathBuf> {
+    let public = std::env::var_os("PUBLIC").map(PathBuf::from);
+    let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
+    let programdata = std::env::var_os("PROGRAMDATA").map(PathBuf::from);
+    let userprofile = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    codex_save_paths_in(
+        public.as_deref(),
+        appdata.as_deref(),
+        programdata.as_deref(),
+        userprofile.as_deref(),
+        app_id,
+        user_name,
+    )
+}
+
+/// Testable variant of [`codex_save_paths`] with explicit Windows save roots.
+pub fn codex_save_paths_in(
+    public: Option<&Path>,
+    appdata: Option<&Path>,
+    programdata: Option<&Path>,
+    userprofile: Option<&Path>,
+    app_id: &str,
+    user_name: Option<&str>,
+) -> Vec<PathBuf> {
+    let app_id = app_id.trim();
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return Vec::new();
     }
+
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut push_unique = |candidate: PathBuf| {
+        if !out.iter().any(|existing| same_path(existing, &candidate)) {
+            out.push(candidate);
+        }
+    };
+
+    if let Some(public) = public {
+        push_unique(
+            public
+                .join("Documents")
+                .join("Steam")
+                .join("CODEX")
+                .join(app_id)
+                .join("achievements.ini"),
+        );
+    }
+    if let Some(appdata) = appdata {
+        push_unique(
+            appdata
+                .join("Steam")
+                .join("CODEX")
+                .join(app_id)
+                .join("achievements.ini"),
+        );
+    }
+    if let Some(programdata) = programdata {
+        push_unique(
+            programdata
+                .join("Steam")
+                .join("CODEX")
+                .join(app_id)
+                .join("achievements.ini"),
+        );
+    }
+    if let Some(userprofile) = userprofile {
+        push_unique(
+            userprofile
+                .join("Documents")
+                .join("Steam")
+                .join("CODEX")
+                .join(app_id)
+                .join("achievements.ini"),
+        );
+    }
+
+    if let Some(raw_user) = user_name.map(str::trim) {
+        if !raw_user.is_empty()
+            && !raw_user.eq_ignore_ascii_case("codex")
+            && raw_user
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            if let Some(public) = public {
+                push_unique(
+                    public
+                        .join("Documents")
+                        .join("Steam")
+                        .join(raw_user)
+                        .join(app_id)
+                        .join("achievements.ini"),
+                );
+            }
+            if let Some(programdata) = programdata {
+                push_unique(
+                    programdata
+                        .join("Steam")
+                        .join(raw_user)
+                        .join(app_id)
+                        .join("achievements.ini"),
+                );
+            }
+        }
+    }
+
+    out
+}
+
+/// Whether a game's stored achievement file points at a CODEX/RUNE/PLAZA save.
+pub fn is_codex_save_path(path: &str) -> bool {
+    let lower = path.trim().replace('/', "\\").to_ascii_lowercase();
+    lower.ends_with("\\achievements.ini")
+        && (lower.contains("\\steam\\codex\\")
+            || lower.contains("\\steam\\rune\\")
+            || lower.contains("\\steam\\plaza\\"))
+}
+
+/// Whether a stored achievement path belongs to an Xero-managed Goldberg or CODEX save.
+pub fn is_managed_emu_save_path(path: &str) -> bool {
+    is_goldberg_save_path(path) || is_codex_save_path(path)
+}
+
+/// Extracts a numeric App ID from a save path such as
+/// `...\<app_id>\achievements.json` or `...\<app_id>\Stats\Achievements.ini`.
+pub fn app_id_from_save_path(path: &str) -> Option<String> {
+    let mut current = Path::new(path.trim()).parent();
+    for _ in 0..2 {
+        let dir = current?;
+        if let Some(name) = dir.file_name().and_then(|n| n.to_str()) {
+            if !name.is_empty() && name.chars().all(|c| c.is_ascii_digit()) {
+                return Some(name.to_string());
+            }
+        }
+        current = dir.parent();
+    }
+    None
 }
 
 // ---------------------------------------------------------------------------
 // Enable implementation
 // ---------------------------------------------------------------------------
 
+#[cfg(test)]
 fn enable_goldberg_setup_in(
     game_dir: &Path,
     app_id: &str,
     goldberg_source_dir: &Path,
     appdata: Option<&Path>,
 ) -> Result<GoldbergSetupOutcome, String> {
+    enable_setup_in_roots(
+        game_dir,
+        app_id,
+        goldberg_source_dir,
+        appdata,
+        None,
+        None,
+        None,
+    )
+}
+
+fn enable_setup_in_roots(
+    game_dir: &Path,
+    app_id: &str,
+    goldberg_source_dir: &Path,
+    appdata: Option<&Path>,
+    public: Option<&Path>,
+    programdata: Option<&Path>,
+    userprofile: Option<&Path>,
+) -> Result<GoldbergSetupOutcome, String> {
     let app_id = validate_app_id(app_id)?;
     validate_local_dir(game_dir, "Game folder")?;
-    validate_local_dir(goldberg_source_dir, "Goldberg source folder")?;
+    validate_local_dir(goldberg_source_dir, "Emulator source folder")?;
 
     let game_canon = fs::canonicalize(game_dir)
         .map_err(|e| format!("Could not resolve the game folder: {e}"))?;
     let source_canon = fs::canonicalize(goldberg_source_dir)
-        .map_err(|e| format!("Could not resolve the Goldberg source folder: {e}"))?;
+        .map_err(|e| format!("Could not resolve the emulator source folder: {e}"))?;
     if source_canon == game_canon || source_canon.starts_with(&game_canon) {
         return Err(
-            "The Goldberg source folder must be outside the game folder.".to_string(),
+            "The emulator source folder must be outside the game folder.".to_string(),
         );
     }
 
@@ -418,13 +615,13 @@ fn enable_goldberg_setup_in(
         }
         if !is_regular_file_no_symlink(&source) {
             return Err(format!(
-                "The Goldberg source folder is missing {}.",
+                "The selected emulator folder is missing {}.",
                 dll.kind.file_name()
             ));
         }
         if same_path(&source, &dll.path) {
             return Err(
-                "The Goldberg source files must not be the files being replaced.".to_string(),
+                "The emulator source files must not be the files being replaced.".to_string(),
             );
         }
         plans.push(DllSwapPlan {
@@ -434,7 +631,109 @@ fn enable_goldberg_setup_in(
         });
     }
 
-    // `steam_settings/steam_appid.txt` goes next to every DLL (where Goldberg
+    let source_emu_ini = goldberg_source_dir.join(STEAM_EMU_INI);
+    if is_symlink(&source_emu_ini) {
+        return Err(format!(
+            "Refusing to follow symlinked source config: {}",
+            display_path(&source_emu_ini)
+        ));
+    }
+
+    if is_regular_file_no_symlink(&source_emu_ini) {
+        // CODEX source mode: swap DLLs and write configured `steam_emu.ini` next to each DLL.
+        let template_raw = fs::read_to_string(&source_emu_ini)
+            .map_err(|e| format!("Failed to read source steam_emu.ini: {e}"))?;
+        let user_name = crate::achievements::parse_emu_ini_config(&template_raw, true)
+            .and_then(|cfg| cfg.user_name);
+
+        let mut emu_ini_files: Vec<(PathBuf, bool)> = Vec::new();
+        for dir in found
+            .iter()
+            .filter_map(|dll| dll.path.parent().map(Path::to_path_buf))
+        {
+            let file = dir.join(STEAM_EMU_INI);
+            if is_symlink(&file) {
+                return Err(format!(
+                    "Refusing to follow symlinked steam_emu.ini: {}",
+                    display_path(&file)
+                ));
+            }
+            if emu_ini_files
+                .iter()
+                .any(|(existing, _)| same_path(existing, &file))
+            {
+                continue;
+            }
+            let backup = backup_path(&file);
+            if path_lexists(&backup) {
+                return Err(format!(
+                    "Refusing to overwrite existing backup: {}",
+                    display_path(&backup)
+                ));
+            }
+            let had_preexisting = is_regular_file_no_symlink(&file);
+            emu_ini_files.push((file, had_preexisting));
+        }
+
+        let mut backed_up_inis: Vec<PathBuf> = Vec::new();
+        for (file, had_preexisting) in &emu_ini_files {
+            if *had_preexisting {
+                if let Err(err) = fs::copy(file, backup_path(file)) {
+                    let _ = rollback_config_files(&backed_up_inis);
+                    return Err(format!("Failed to back up steam_emu.ini: {err}"));
+                }
+            }
+            backed_up_inis.push(file.clone());
+        }
+
+        let mut applied: Vec<DllSwapPlan> = Vec::new();
+        for plan in plans {
+            if let Err(err) = apply_dll_swap(&plan) {
+                rollback_dll_swaps(&applied);
+                let _ = rollback_config_files(&backed_up_inis);
+                return Err(err);
+            }
+            applied.push(plan);
+        }
+
+        let mut written_inis: Vec<PathBuf> = Vec::new();
+        for (file, had_preexisting) in &emu_ini_files {
+            let content = configure_steam_emu_ini(&template_raw, app_id, !*had_preexisting);
+            if let Err(err) = fs::write(file, content) {
+                rollback_dll_swaps(&applied);
+                let _ = rollback_config_files(&written_inis);
+                let _ = rollback_config_files(&backed_up_inis);
+                return Err(format!("Failed to write steam_emu.ini: {err}"));
+            }
+            written_inis.push(file.clone());
+        }
+
+        let watch_paths = codex_save_paths_in(
+            public,
+            appdata,
+            programdata,
+            userprofile,
+            app_id,
+            user_name.as_deref(),
+        );
+        let achievement_path = watch_paths
+            .iter()
+            .find(|p| p.is_file())
+            .cloned()
+            .or_else(|| watch_paths.first().cloned())
+            .unwrap_or_default();
+
+        return Ok(GoldbergSetupOutcome {
+            app_id: app_id.to_string(),
+            backup_paths: applied.iter().map(|plan| plan.backup.clone()).collect(),
+            copied_paths: applied.iter().map(|plan| plan.original.clone()).collect(),
+            app_id_paths: written_inis,
+            achievement_path,
+            watch_paths,
+        });
+    }
+
+    // Goldberg mode: `steam_settings/steam_appid.txt` goes next to every DLL (where Goldberg
     // looks, including `bin/` and `Engine/Binaries/...`) and in the game root.
     // Pre-flight backup collisions and symlinks before creating or writing anything.
     let mut app_id_files: Vec<PathBuf> = Vec::new();
@@ -516,6 +815,65 @@ fn enable_goldberg_setup_in(
         achievement_path,
         watch_paths,
     })
+}
+
+fn configure_steam_emu_ini(template: &str, app_id: &str, add_marker: bool) -> String {
+    let clean = template.trim_start_matches('\u{feff}');
+    let eol = if clean.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = Vec::new();
+    let mut replaced_app_id = false;
+    let mut settings_idx: Option<usize> = None;
+
+    for raw_line in clean.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.eq_ignore_ascii_case(XERO_MANAGED_EMU_INI_MARKER) {
+            continue;
+        }
+        if trimmed.eq_ignore_ascii_case("[settings]") {
+            settings_idx = Some(lines.len());
+        } else if !trimmed.starts_with('#') && !trimmed.starts_with(';') && !trimmed.starts_with('[')
+        {
+            if let Some((k, _)) = trimmed.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("appid") {
+                    lines.push(format!("AppId={app_id}"));
+                    replaced_app_id = true;
+                    continue;
+                }
+            }
+        }
+        lines.push(raw_line.trim_end_matches('\r').to_string());
+    }
+
+    if !replaced_app_id {
+        if let Some(idx) = settings_idx {
+            lines.insert(idx + 1, format!("AppId={app_id}"));
+        } else {
+            if !lines.is_empty() {
+                lines.push(String::new());
+            }
+            lines.push("[Settings]".to_string());
+            lines.push(format!("AppId={app_id}"));
+        }
+    }
+
+    let mut out = String::new();
+    if add_marker {
+        out.push_str(XERO_MANAGED_EMU_INI_MARKER);
+        out.push_str(eol);
+    }
+    out.push_str(&lines.join(eol));
+    out.push_str(eol);
+    out
+}
+
+fn rollback_config_files(files: &[PathBuf]) {
+    for file in files.iter().rev() {
+        let _ = fs::remove_file(file);
+        let backup = backup_path(file);
+        if backup.exists() {
+            let _ = fs::rename(&backup, file);
+        }
+    }
 }
 
 fn apply_dll_swap(plan: &DllSwapPlan) -> Result<(), String> {
@@ -630,7 +988,7 @@ fn detect_app_id_in_game_dir(game_dir: &Path, dlls: &[FoundSteamApi]) -> Option<
         }
     }
 
-    for dir in dirs {
+    for dir in &dirs {
         for candidate in [
             dir.join("steam_settings").join("steam_appid.txt"),
             dir.join("steam_appid.txt"),
@@ -641,6 +999,21 @@ fn detect_app_id_in_game_dir(game_dir: &Path, dlls: &[FoundSteamApi]) -> Option<
             if let Ok(raw) = fs::read_to_string(&candidate) {
                 if let Ok(valid) = validate_app_id(&raw) {
                     return Some(valid.to_string());
+                }
+            }
+        }
+        for (fname, is_codex_like) in [
+            (STEAM_EMU_INI, true),
+            ("codex.cfg", true),
+            ("rune.ini", true),
+        ] {
+            let candidate = dir.join(fname);
+            if !is_regular_file_no_symlink(&candidate) {
+                continue;
+            }
+            if let Ok(raw) = fs::read_to_string(&candidate) {
+                if let Some(cfg) = crate::achievements::parse_emu_ini_config(&raw, is_codex_like) {
+                    return Some(cfg.app_id);
                 }
             }
         }
@@ -1151,6 +1524,117 @@ mod tests {
             app_id_from_save_path(&paths[0].to_string_lossy()).as_deref(),
             Some("286690")
         );
+        assert_eq!(
+            app_id_from_save_path(
+                r"C:\Users\Public\Documents\OnlineFix\1245620\Stats\Achievements.ini"
+            )
+            .as_deref(),
+            Some("1245620")
+        );
         assert!(!is_goldberg_save_path(r"C:\Saves\286690\achievements.json"));
+    }
+
+    #[test]
+    fn codex_save_paths_and_matcher_work() {
+        let public = PathBuf::from(r"C:\Users\Public");
+        let appdata = PathBuf::from(r"C:\Users\demo\AppData\Roaming");
+        let programdata = PathBuf::from(r"C:\ProgramData");
+        let userprofile = PathBuf::from(r"C:\Users\demo");
+
+        let paths = super::codex_save_paths_in(
+            Some(&public),
+            Some(&appdata),
+            Some(&programdata),
+            Some(&userprofile),
+            "1245620",
+            Some("PlayerOne"),
+        );
+        assert_eq!(paths.len(), 6);
+        assert!(super::is_codex_save_path(&paths[0].to_string_lossy()));
+        assert!(super::is_managed_emu_save_path(&paths[0].to_string_lossy()));
+        assert!(super::is_codex_save_path(
+            r"C:\ProgramData\Steam\RUNE\1245620\achievements.ini"
+        ));
+        assert!(!super::is_codex_save_path(r"C:\Saves\1245620\achievements.ini"));
+    }
+
+    #[test]
+    fn validates_codex_source_directory() {
+        let root = temp_dir("validate_codex_source");
+        let codex = root.join("codex");
+        write(&codex.join("steam_api64.dll"), "CODEX64");
+        write(&codex.join("steam_emu.ini"), "[Settings]\nAppId=0\n");
+
+        let check = validate_goldberg_source_dir(&codex);
+        assert!(check.valid);
+        assert!(check.has_api64);
+        assert!(!check.has_api32);
+        assert_eq!(check.status_label, "Ready · CODEX (64-bit only)");
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn codex_enable_writes_steam_emu_ini_and_restores_cleanly() {
+        let root = temp_dir("codex_enable");
+        let game = root.join("game");
+        let source = root.join("codex_source");
+        let public = root.join("public");
+
+        write(&game.join("steam_api64.dll"), "ORIGINAL64");
+        write(&source.join("steam_api64.dll"), "CODEX64");
+        write(
+            &source.join("steam_emu.ini"),
+            "[Settings]\nAppId=0\nUserName=CODEX\n",
+        );
+
+        let outcome = super::enable_setup_in_roots(
+            &game,
+            "1245620",
+            &source,
+            None,
+            Some(&public),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(outcome.app_id, "1245620");
+        assert_eq!(read(&game.join("steam_api64.dll")), "CODEX64");
+        assert_eq!(read(&game.join("steam_api64.dll.xero_backup")), "ORIGINAL64");
+
+        let written_ini = read(&game.join("steam_emu.ini"));
+        assert!(written_ini.starts_with(super::XERO_MANAGED_EMU_INI_MARKER));
+        assert!(written_ini.contains("AppId=1245620"));
+        assert!(!outcome.watch_paths.is_empty());
+
+        let restored = restore_original_steam_api(&game).unwrap();
+        assert!(restored.removed_app_id_file);
+        assert_eq!(read(&game.join("steam_api64.dll")), "ORIGINAL64");
+        assert!(!game.join("steam_emu.ini").exists());
+
+        // Now test when a pre-existing user steam_emu.ini already exists: must be backed up and restored.
+        write(
+            &game.join("steam_emu.ini"),
+            "[Settings]\nAppId=480\nUserName=Custom\n",
+        );
+        super::enable_setup_in_roots(
+            &game,
+            "1245620",
+            &source,
+            None,
+            Some(&public),
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(game.join("steam_emu.ini.xero_backup").is_file());
+        restore_original_steam_api(&game).unwrap();
+        assert_eq!(
+            read(&game.join("steam_emu.ini")),
+            "[Settings]\nAppId=480\nUserName=Custom\n"
+        );
+        assert!(!game.join("steam_emu.ini.xero_backup").exists());
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

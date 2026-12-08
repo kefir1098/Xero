@@ -20,8 +20,8 @@ export const AutoTrackingButton: React.FC<AutoTrackingButtonProps> = ({
   onClick,
 }) => {
   const className = active
-    ? "inline-flex h-10 items-center gap-2 rounded-full bg-[#f06252]/12 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#df4d3d] shadow-xs ring-1 ring-[#f06252]/30 transition hover:bg-[#f06252]/20 disabled:opacity-50 dark:bg-[#f06252]/18 dark:text-[#ff7a6b] dark:ring-[#f06252]/40 dark:hover:bg-[#f06252]/26"
-    : "inline-flex h-10 items-center gap-2 rounded-full bg-white/88 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-xs ring-1 ring-slate-900/[0.09] transition hover:bg-white disabled:opacity-50 dark:bg-[#1e222c] dark:text-[#e6e9f2] dark:ring-white/[0.10] dark:hover:bg-[#262b38]";
+    ? "inline-flex h-9 items-center gap-2 rounded-full bg-[#f06252]/12 px-4 text-[11px] font-bold tracking-[0.12em] uppercase text-[#df4d3d] ring-1 ring-[#f06252]/30 transition hover:bg-[#f06252]/20 disabled:opacity-50 dark:bg-[#f06252]/16 dark:text-[#ff7a6b] dark:ring-[#f06252]/35 dark:hover:bg-[#f06252]/24"
+    : "inline-flex h-9 items-center gap-2 rounded-full border border-slate-900/[0.12] bg-white/80 px-4 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] transition hover:bg-white disabled:opacity-50 dark:border-white/[0.12] dark:bg-[#1a1e27]/90 dark:text-[#e6e9f2] dark:hover:bg-[#232835]";
 
   return (
     <button
@@ -32,7 +32,7 @@ export const AutoTrackingButton: React.FC<AutoTrackingButtonProps> = ({
       title={
         active
           ? "Restore the original Steam API DLL from .xero_backup in 1 click"
-          : "Back up the original steam_api(64).dll and use your local Goldberg folder"
+          : "Back up the original steam_api(64).dll and use your local Goldberg or CODEX folder"
       }
     >
       {busy ? (

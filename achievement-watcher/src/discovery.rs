@@ -61,26 +61,46 @@ const KNOWN_STEAM_INI_SUBDIRS: &[&str] = &[
 
 /// Passive discovery entry point.
 ///
-/// Reads `%APPDATA%` and `%PUBLIC%` from the environment and probes the known
-/// locations plus an optional `game_dir` schema file. Never panics and never
-/// returns an error; non-existent paths are simply omitted.
+/// Reads `%APPDATA%`, `%PUBLIC%`, `%PROGRAMDATA%`, `%USERPROFILE%`, and
+/// `%LOCALAPPDATA%` from the environment and probes known locations plus an
+/// optional `game_dir` schema file. Never panics and never returns an error;
+/// non-existent paths are simply omitted.
 pub fn discover_achievement_files(app_id: &str, game_dir: Option<&Path>) -> Vec<DiscoveredSource> {
     let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
     let public = std::env::var_os("PUBLIC").map(PathBuf::from);
-    discover_achievement_files_in_roots(
+    let programdata = std::env::var_os("PROGRAMDATA").map(PathBuf::from);
+    let userprofile = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let localappdata = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    discover_achievement_files_in_all_roots(
         app_id,
         game_dir,
         appdata.as_deref(),
         public.as_deref(),
+        programdata.as_deref(),
+        userprofile.as_deref(),
+        localappdata.as_deref(),
     )
 }
 
-/// Testable core of [`discover_achievement_files`] with explicit roots.
+/// Testable core of [`discover_achievement_files`] with explicit `%APPDATA%` and `%PUBLIC%` roots.
 pub fn discover_achievement_files_in_roots(
     app_id: &str,
     game_dir: Option<&Path>,
     appdata: Option<&Path>,
     public: Option<&Path>,
+) -> Vec<DiscoveredSource> {
+    discover_achievement_files_in_all_roots(app_id, game_dir, appdata, public, None, None, None)
+}
+
+/// Full testable core of [`discover_achievement_files`] across all Windows save roots.
+pub fn discover_achievement_files_in_all_roots(
+    app_id: &str,
+    game_dir: Option<&Path>,
+    appdata: Option<&Path>,
+    public: Option<&Path>,
+    programdata: Option<&Path>,
+    userprofile: Option<&Path>,
+    localappdata: Option<&Path>,
 ) -> Vec<DiscoveredSource> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -115,11 +135,83 @@ pub fn discover_achievement_files_in_roots(
         if let Some(public) = public {
             let steam_docs = public.join("Documents").join("Steam");
             probe_steam_ini_tree(&mut out, &mut seen, &steam_docs, app_id, "Public Documents");
+
+            let online_fix = public.join("Documents").join("OnlineFix").join(app_id);
+            push_file(
+                &mut out,
+                &mut seen,
+                online_fix.join("Stats").join("Achievements.ini"),
+                "OnlineFix",
+                "ini",
+                DiscoveredSourceKind::UnlockFile,
+            );
+            push_file(
+                &mut out,
+                &mut seen,
+                online_fix.join("Achievements.ini"),
+                "OnlineFix",
+                "ini",
+                DiscoveredSourceKind::UnlockFile,
+            );
         }
 
         if let Some(appdata) = appdata {
             let steam_appdata = appdata.join("Steam");
             probe_steam_ini_tree(&mut out, &mut seen, &steam_appdata, app_id, "AppData");
+
+            push_file(
+                &mut out,
+                &mut seen,
+                appdata.join("EMPRESS").join(app_id).join("achievements.ini"),
+                "EMPRESS",
+                "ini",
+                DiscoveredSourceKind::UnlockFile,
+            );
+            push_file(
+                &mut out,
+                &mut seen,
+                appdata
+                    .join("EMPRESS")
+                    .join(app_id)
+                    .join("remote")
+                    .join(app_id)
+                    .join("achievements.ini"),
+                "EMPRESS",
+                "ini",
+                DiscoveredSourceKind::UnlockFile,
+            );
+            push_file(
+                &mut out,
+                &mut seen,
+                appdata
+                    .join("SmartSteamEmu")
+                    .join(app_id)
+                    .join("achievements.ini"),
+                "SmartSteamEmu",
+                "ini",
+                DiscoveredSourceKind::UnlockFile,
+            );
+        }
+
+        if let Some(programdata) = programdata {
+            let steam_programdata = programdata.join("Steam");
+            probe_steam_ini_tree(&mut out, &mut seen, &steam_programdata, app_id, "ProgramData");
+        }
+
+        if let Some(userprofile) = userprofile {
+            let steam_userdocs = userprofile.join("Documents").join("Steam");
+            probe_steam_ini_tree(
+                &mut out,
+                &mut seen,
+                &steam_userdocs,
+                app_id,
+                "User Documents",
+            );
+        }
+
+        if let Some(localappdata) = localappdata {
+            let steam_local = localappdata.join("Steam");
+            probe_steam_ini_tree(&mut out, &mut seen, &steam_local, app_id, "LocalAppData");
         }
     }
 
@@ -170,10 +262,27 @@ fn probe_steam_ini_tree(
     );
 
     for sub in KNOWN_STEAM_INI_SUBDIRS {
+        let app_dir = base.join(sub).join(app_id);
         push_file(
             out,
             seen,
-            base.join(sub).join(app_id).join("achievements.ini"),
+            app_dir.join("achievements.ini"),
+            sub,
+            "ini",
+            DiscoveredSourceKind::UnlockFile,
+        );
+        push_file(
+            out,
+            seen,
+            app_dir.join("remote").join("achievements.ini"),
+            sub,
+            "ini",
+            DiscoveredSourceKind::UnlockFile,
+        );
+        push_file(
+            out,
+            seen,
+            app_dir.join("stats").join("achievements.ini"),
             sub,
             "ini",
             DiscoveredSourceKind::UnlockFile,
@@ -227,8 +336,8 @@ mod tests {
     use std::fs;
 
     use super::{
-        discover_achievement_files_in_roots, discovered_target_id, target_game_id,
-        DiscoveredSourceKind,
+        discover_achievement_files_in_all_roots, discover_achievement_files_in_roots,
+        discovered_target_id, target_game_id, DiscoveredSourceKind,
     };
 
     fn temp_dir(label: &str) -> PathBuf {
@@ -272,14 +381,46 @@ mod tests {
         fs::create_dir_all(schema.parent().unwrap()).unwrap();
         fs::write(&schema, "[]").unwrap();
 
+        let onlinefix = public
+            .join("Documents")
+            .join("OnlineFix")
+            .join("286690")
+            .join("Stats")
+            .join("Achievements.ini");
+        fs::create_dir_all(onlinefix.parent().unwrap()).unwrap();
+        fs::write(&onlinefix, "[SteamAchievements]\nCount=0\n").unwrap();
+
+        let empress = appdata
+            .join("EMPRESS")
+            .join("286690")
+            .join("achievements.ini");
+        fs::create_dir_all(empress.parent().unwrap()).unwrap();
+        fs::write(&empress, "[SteamAchievements]\nCount=0\n").unwrap();
+
+        let sse = appdata
+            .join("SmartSteamEmu")
+            .join("286690")
+            .join("achievements.ini");
+        fs::create_dir_all(sse.parent().unwrap()).unwrap();
+        fs::write(&sse, "[SteamAchievements]\nCount=0\n").unwrap();
+
         let found =
             discover_achievement_files_in_roots("286690", Some(&game_dir), Some(&appdata), Some(&public));
 
-        assert_eq!(found.len(), 3);
+        assert_eq!(found.len(), 6);
         assert!(found.iter().any(|s| s.path == goldberg
             && s.kind == DiscoveredSourceKind::UnlockFile
             && s.format == "json"));
         assert!(found.iter().any(|s| s.path == codex
+            && s.kind == DiscoveredSourceKind::UnlockFile
+            && s.format == "ini"));
+        assert!(found.iter().any(|s| s.path == onlinefix
+            && s.kind == DiscoveredSourceKind::UnlockFile
+            && s.format == "ini"));
+        assert!(found.iter().any(|s| s.path == empress
+            && s.kind == DiscoveredSourceKind::UnlockFile
+            && s.format == "ini"));
+        assert!(found.iter().any(|s| s.path == sse
             && s.kind == DiscoveredSourceKind::UnlockFile
             && s.format == "ini"));
         assert!(found
@@ -310,6 +451,49 @@ mod tests {
             Some(&root),
         )
         .is_empty());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn discovers_codex_files_in_programdata_and_user_documents() {
+        let root = temp_dir("all_roots");
+        let programdata = root.join("programdata");
+        let userprofile = root.join("userprofile");
+
+        let pd_codex = programdata
+            .join("Steam")
+            .join("CODEX")
+            .join("286690")
+            .join("achievements.ini");
+        fs::create_dir_all(pd_codex.parent().unwrap()).unwrap();
+        fs::write(&pd_codex, "[SteamAchievements]\nCount=0\n").unwrap();
+
+        let ud_codex = userprofile
+            .join("Documents")
+            .join("Steam")
+            .join("CODEX")
+            .join("286690")
+            .join("achievements.ini");
+        fs::create_dir_all(ud_codex.parent().unwrap()).unwrap();
+        fs::write(&ud_codex, "[SteamAchievements]\nCount=0\n").unwrap();
+
+        let found = discover_achievement_files_in_all_roots(
+            "286690",
+            None,
+            None,
+            None,
+            Some(&programdata),
+            Some(&userprofile),
+            None,
+        );
+        assert_eq!(found.len(), 2);
+        assert!(found
+            .iter()
+            .any(|s| s.path == pd_codex && s.kind == DiscoveredSourceKind::UnlockFile));
+        assert!(found
+            .iter()
+            .any(|s| s.path == ud_codex && s.kind == DiscoveredSourceKind::UnlockFile));
 
         let _ = fs::remove_dir_all(&root);
     }
