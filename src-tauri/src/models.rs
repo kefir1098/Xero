@@ -28,6 +28,8 @@ pub struct GameRecord {
     pub achievement_status: String,
     pub achievement_source: String,
     pub achievement_file_path: String,
+    #[serde(default)]
+    pub steam_app_id: String,
     pub achievements_unlocked: i64,
     pub achievements_total: i64,
 }

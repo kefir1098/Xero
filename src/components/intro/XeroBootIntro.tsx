@@ -460,7 +460,11 @@ export const XeroBootIntro: React.FC<XeroBootIntroProps> = ({
       {/* Whisper-quiet ambient glow matching the dashboard's atmosphere */}
       <div
         aria-hidden="true"
-        className="xero-boot-ambient pointer-events-none absolute h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(232,93,74,0.09)_0%,rgba(232,93,74,0)_70%)] dark:bg-[radial-gradient(circle,rgba(232,93,74,0.14)_0%,rgba(232,93,74,0)_68%)]"
+        style={{
+          background:
+            "radial-gradient(circle, color-mix(in srgb, var(--xero-accent) 12%, transparent) 0%, transparent 70%)",
+        }}
+        className="xero-boot-ambient pointer-events-none absolute h-[420px] w-[420px] rounded-full"
       />
 
       <div className="xero-boot-lockup-v2 relative flex items-center gap-4">
@@ -472,10 +476,10 @@ export const XeroBootIntro: React.FC<XeroBootIntroProps> = ({
             className="xero-boot-spindle pointer-events-none absolute -inset-2 rounded-full border border-[#3d424c]/25 dark:border-[#eef1f7]/25"
           />
 
-          {/* Coral accent lock pulse synced to t = 0.28s */}
+          {/* Accent lock pulse synced to t = 0.28s */}
           <span
             aria-hidden="true"
-            className="xero-boot-pulse pointer-events-none absolute -inset-1 rounded-full border border-[#e85d4a]/75"
+            className="xero-boot-pulse pointer-events-none absolute -inset-1 rounded-full border border-xero-accent/75"
           />
 
           <div className="xero-boot-mark-v2">

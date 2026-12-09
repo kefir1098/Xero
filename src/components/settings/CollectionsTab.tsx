@@ -1,7 +1,13 @@
 import React, { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
 
-import { Button, cn, SURFACE_CLASS, TextInput } from "@/components/ui";
+import {
+  Button,
+  cn,
+  SURFACE_CLASS,
+  TextInput,
+  XeroPlusIcon,
+  XeroTrashIcon,
+} from "@/components/ui";
 import { useLibraryStore } from "@/store/useLibraryStore";
 
 /** Settings → Collections: create/delete custom library categories. */
@@ -39,21 +45,18 @@ export const CollectionsTab: React.FC = () => {
         <Button
           type="submit"
           variant="primary"
-          className="inline-flex items-center gap-1.5 px-5 py-2 shadow-[0_8px_20px_rgba(239,90,74,0.3)]"
+          className="inline-flex items-center gap-1.5 px-4 py-2"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <XeroPlusIcon className="h-3.5 w-3.5" />
           Create Collection
         </Button>
       </form>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="divide-y divide-slate-900/[0.06] border-y border-slate-900/[0.06] dark:divide-white/[0.06] dark:border-white/[0.06]">
         {categories.map((cat) => (
           <div
             key={cat.id}
-            className={cn(
-              SURFACE_CLASS,
-              "flex items-center justify-between px-4 py-3"
-            )}
+            className="flex items-center justify-between px-2 py-2.5 transition-colors hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.025]"
           >
             <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{cat.name}</span>
             <Button
@@ -61,7 +64,7 @@ export const CollectionsTab: React.FC = () => {
               onClick={() => void removeCategory(cat.id)}
               title="Delete Collection"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <XeroTrashIcon className="h-3.5 w-3.5" />
             </Button>
           </div>
         ))}

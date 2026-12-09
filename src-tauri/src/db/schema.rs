@@ -156,5 +156,13 @@ fn migrate_games_achievement_columns(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to add achievement_file_path column: {e}"))?;
     }
 
+    if !existing_cols.iter().any(|c| c == "steam_app_id") {
+        conn.execute(
+            "ALTER TABLE games ADD COLUMN steam_app_id TEXT NOT NULL DEFAULT ''",
+            [],
+        )
+        .map_err(|e| format!("Failed to add steam_app_id column: {e}"))?;
+    }
+
     Ok(())
 }

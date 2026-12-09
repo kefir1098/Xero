@@ -21,6 +21,7 @@ import type {
   UpsertScanFolderPayload,
   ViewMode,
 } from "@/types/models";
+import type { UiDensity } from "@/lib/uiSound";
 
 // ---------------------------------------------------------------------------
 // Transient UI models
@@ -34,7 +35,7 @@ export interface ToastNotice {
 }
 
 /** Sections of the Library Settings modal. */
-export type SettingsTab = "folders" | "emulators" | "categories" | "preferences";
+export type SettingsTab = "folders" | "emulators" | "categories" | "appearance" | "preferences";
 
 /** State of the Add/Edit Game modal. */
 export interface EditorModalState {
@@ -91,6 +92,8 @@ export interface LibraryStoreState {
 
   // Navigation & Filtering
   activeTabId: string;
+  tabTransitionDir: -1 | 0 | 1;
+  tabTransitionSeq: number;
   searchQuery: string;
   sortBy: SortBy;
   viewMode: ViewMode;
@@ -100,6 +103,10 @@ export interface LibraryStoreState {
   // Preferences & Active Session
   themeMode: ThemeMode;
   isDark: boolean;
+  accentColor: string;
+  uiDensity: UiDensity;
+  uiSoundsEnabled: boolean;
+  selectedAchievementGameId: string | null;
   minimizeOnLaunch: boolean;
   autoCoverPolicy: AutoCoverPolicy;
   bootIntroEnabled: boolean;
@@ -143,6 +150,13 @@ export interface LibraryStoreState {
   setThemeMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
   syncResolvedTheme: (isDark: boolean, mode?: ThemeMode) => void;
+  setAccentColor: (hex: string) => void;
+  resetAccentColor: () => void;
+  syncAccentColor: (hex: string) => void;
+  setUiDensity: (density: UiDensity) => void;
+  setUiSoundsEnabled: (enabled: boolean) => void;
+  openAchievementsForGame: (gameId: string) => void;
+  setSelectedAchievementGameId: (gameId: string | null) => void;
   setAutoCoverPolicy: (policy: AutoCoverPolicy) => void;
   setBootIntroEnabled: (val: boolean) => void;
   setBootSoundEnabled: (val: boolean) => void;

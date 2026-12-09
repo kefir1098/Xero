@@ -1,5 +1,7 @@
 import type { AutoCoverPolicy, GameRecord, SortBy, ThemeMode, ViewMode } from "@/types/models";
+import { readSavedAccentColor } from "@/lib/accent";
 import { readSavedThemeMode } from "@/lib/theme";
+import { readSavedUiDensity, readSavedUiSounds, type UiDensity } from "@/lib/uiSound";
 
 // ---------------------------------------------------------------------------
 // Persisted preference defaults
@@ -39,6 +41,12 @@ export const savedGoldbergSourceDir: string =
     : "";
 
 export const savedThemeMode: ThemeMode = readSavedThemeMode();
+
+export const savedAccentColor: string = readSavedAccentColor();
+
+export const savedUiDensity: UiDensity = readSavedUiDensity();
+
+export const savedUiSounds: boolean = readSavedUiSounds();
 
 /**
  * Shared guard so the "missing covers" prompt only fires once per app launch,

@@ -92,7 +92,8 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
                 e.stopPropagation();
                 openContextMenu(e.clientX, e.clientY, game.id);
               }}
-              className="aurora-stage-3d group cursor-pointer"
+              style={{ animationDelay: `${Math.min(index, 11) * 20}ms` }}
+              className="xero-grid-item-enter aurora-stage-3d group cursor-pointer"
             >
               <div
                 style={{
@@ -117,7 +118,7 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
                   title={game.title}
                   className={`line-clamp-2 min-h-[2rem] text-xs font-bold leading-4 tracking-wide uppercase transition-colors ${
                     isFocused
-                      ? "text-[#e65040] dark:text-[#ff6e5e]"
+                      ? "text-xero-accent-text dark:text-xero-accent-text-dark"
                       : "text-[#2d323d] group-hover:text-black dark:text-[#e2e6ef] dark:group-hover:text-white"
                   }`}
                 >

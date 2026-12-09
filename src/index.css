@@ -13,10 +13,23 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-xero-accent: var(--xero-accent);
+  --color-xero-accent-fg: var(--xero-accent-fg);
+  --color-xero-accent-text: var(--xero-accent-text);
+  --color-xero-accent-text-dark: var(--xero-accent-text-dark);
+}
+
 @layer base {
   :root {
     color-scheme: light;
-    font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --xero-accent: #eb5848;
+    --xero-accent-hover: #de4c3c;
+    --xero-accent-active: #cf4233;
+    --xero-accent-fg: #ffffff;
+    --xero-accent-text: #df4d3d;
+    --xero-accent-text-dark: #ff7868;
   }
 
   :root.dark {
@@ -54,7 +67,7 @@
   [role="slider"]:focus-visible,
   [tabindex]:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px rgba(240, 98, 82, 0.45);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--xero-accent) 45%, transparent);
   }
 
   ::-webkit-scrollbar {
@@ -293,4 +306,207 @@
 .xero-boot-wordmark-slide {
   will-change: transform;
   animation: xeroBootWordmarkSlide 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+}
+
+/* =========================================================
+   XERO Hardware Console Button Primitives
+   ========================================================= */
+
+.xero-btn-primary {
+  background-color: var(--xero-accent);
+  color: var(--xero-accent-fg);
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%,
+    0 7px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 120ms ease,
+    transform 100ms ease,
+    opacity 140ms ease;
+}
+
+.xero-btn-primary:hover:not(:disabled) {
+  background-color: var(--xero-accent-hover);
+}
+
+.xero-btn-primary:active:not(:disabled) {
+  background-color: var(--xero-accent-active);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.xero-btn-primary:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.88),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+
+.xero-btn-secondary {
+  border-radius: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background-color: #ffffff;
+  color: #1f242e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 0 rgba(15, 23, 42, 0.08);
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 120ms ease,
+    transform 100ms ease,
+    opacity 140ms ease;
+}
+
+.xero-btn-secondary:hover:not(:disabled) {
+  border-color: rgba(15, 23, 42, 0.26);
+  background-color: #f9fafb;
+}
+
+.xero-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.dark .xero-btn-secondary {
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: #191d26;
+  color: #e6e9f2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 1px 0 rgba(0, 0, 0, 0.65);
+}
+
+.dark .xero-btn-secondary:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.24);
+  background-color: #202531;
+}
+
+.dark .xero-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.xero-btn-ghost {
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 100ms ease;
+}
+
+.xero-btn-ghost:hover:not(:disabled) {
+  border-color: rgba(15, 23, 42, 0.1);
+  background-color: rgba(15, 23, 42, 0.045);
+}
+
+.dark .xero-btn-ghost:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.xero-btn-ghost:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+/* =========================================================
+   XERO Console Navigation & Stage Transitions
+   ========================================================= */
+
+@keyframes xeroTabEnterFromRight {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes xeroTabEnterFromLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes xeroStageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes xeroHudSwap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes xeroGridItemEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.xero-tab-enter-right {
+  animation: xeroTabEnterFromRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xero-tab-enter-left {
+  animation: xeroTabEnterFromLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xero-stage-enter {
+  animation: xeroStageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xero-hud-swap {
+  animation: xeroHudSwap 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xero-grid-item-enter {
+  animation: xeroGridItemEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xero-tab-enter-right,
+  .xero-tab-enter-left,
+  .xero-stage-enter,
+  .xero-hud-swap,
+  .xero-grid-item-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

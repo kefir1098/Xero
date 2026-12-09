@@ -1,6 +1,11 @@
 import React from "react";
-import { Download, FileUp, Loader2, Search } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
+import {
+  XeroDownloadIcon,
+  XeroImportIcon,
+  XeroSearchIcon,
+} from "@/components/ui";
 import type { GameRecord } from "@/types/models";
 import { AutoTrackingButton } from "./AutoTrackingButton";
 
@@ -20,10 +25,10 @@ interface AchievementStatusPanelProps {
 }
 
 const PRIMARY_PILL =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#ee5a4a] px-8 text-[12px] font-extrabold tracking-[0.14em] uppercase text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.24),inset_0_-2px_0_rgba(0,0,0,0.12),0_1px_2px_rgba(15,23,42,0.18),0_4px_10px_-2px_rgba(15,23,42,0.20)] transition-all hover:-translate-y-0.5 hover:bg-[#e65141] active:translate-y-0 active:scale-[0.99] disabled:opacity-60";
+  "xero-btn-primary inline-flex h-10 cursor-pointer items-center justify-center gap-2 px-6 text-[12px] font-extrabold tracking-[0.12em] uppercase text-xero-accent-fg disabled:opacity-60";
 
 const SECONDARY_PILL =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white/88 px-6 text-[12px] font-bold tracking-[0.12em] uppercase text-[#2b303b] shadow-[0_2px_8px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/[0.09] backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white active:translate-y-0 disabled:opacity-60 dark:bg-[#1e222c] dark:text-[#e6e9f2] dark:ring-white/[0.10] dark:shadow-[0_4px_14px_rgba(0,0,0,0.35)] dark:hover:bg-[#262b38]";
+  "xero-btn-secondary inline-flex h-10 cursor-pointer items-center justify-center gap-2 px-5 text-[12px] font-bold tracking-[0.12em] uppercase disabled:opacity-60";
 
 /**
  * Console-native action row rendered inside the Hero when no achievements
@@ -74,7 +79,7 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
                   </>
                 ) : (
                   <>
-                    <Download className="h-3.5 w-3.5" />
+                    <XeroDownloadIcon className="h-3.5 w-3.5" />
                     <span>LOAD STEAM</span>
                   </>
                 )}
@@ -86,7 +91,7 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
                 onClick={() => void onImportFromFile()}
                 className={SECONDARY_PILL}
               >
-                <FileUp className="h-3.5 w-3.5 text-[#eb5747]" />
+                <XeroImportIcon className="h-3.5 w-3.5 text-xero-accent" />
                 <span>LOAD FILE</span>
               </button>
 
@@ -107,7 +112,7 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
                 onClick={() => void onImportFromFile()}
                 className={PRIMARY_PILL}
               >
-                <FileUp className="h-3.5 w-3.5" />
+                <XeroImportIcon className="h-3.5 w-3.5" />
                 <span>LOAD FILE</span>
               </button>
 
@@ -118,7 +123,7 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
                   onClick={() => onSetConfirmCatalogLookup(true)}
                   className={SECONDARY_PILL}
                 >
-                  <Search className="h-3.5 w-3.5 stroke-[2.1] text-[#eb5747]" />
+                  <XeroSearchIcon className="h-3.5 w-3.5 text-xero-accent" />
                   <span>SEARCH STEAM</span>
                 </button>
               )}
@@ -143,14 +148,14 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
             type="button"
             disabled={fetchingRemote}
             onClick={() => void onLoadAchievements(true)}
-            className="inline-flex h-9 items-center rounded-full bg-[#ee5a4a] px-5 text-[11px] font-extrabold tracking-wider uppercase text-white shadow-xs hover:bg-[#e65141]"
+            className="xero-btn-primary inline-flex h-9 cursor-pointer items-center px-5 text-[11px] font-extrabold tracking-wider uppercase text-xero-accent-fg"
           >
             Yes, Load
           </button>
           <button
             type="button"
             onClick={() => onSetConfirmCatalogLookup(false)}
-            className="inline-flex h-9 items-center rounded-full bg-white px-4 text-[11px] font-bold text-slate-600 ring-1 ring-slate-900/[0.1] hover:bg-slate-50 dark:bg-[#1e222c] dark:text-slate-300 dark:ring-white/[0.12] dark:hover:bg-[#262b38]"
+            className="xero-btn-secondary inline-flex h-9 cursor-pointer items-center px-4 text-[11px] font-bold"
           >
             Cancel
           </button>

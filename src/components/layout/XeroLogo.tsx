@@ -12,7 +12,7 @@ const STADIUM_RING_PATH =
 /**
  * Precision Swiss-stencil crossed-out zero (`0`) mark:
  * A vertical stadium `0` cleanly bisected by a negative-space channel and a
- * sharp flat-terminal diagonal bar (`#eb5848`), with zero blurs or gradients.
+ * sharp flat-terminal diagonal bar (`--xero-accent`), with zero blurs or gradients.
  */
 export const XeroMark: React.FC<XeroMarkProps> = ({
   className = "h-9 w-9",
@@ -42,7 +42,7 @@ export const XeroMark: React.FC<XeroMarkProps> = ({
       <g className={animated ? "xero-boot-zero-tl" : undefined}>
         <path
           d={STADIUM_RING_PATH}
-          fill="#eb5848"
+          fill="var(--xero-accent, #eb5848)"
           fillRule="evenodd"
           clipPath={`url(#${clipTlId})`}
         />
@@ -52,7 +52,7 @@ export const XeroMark: React.FC<XeroMarkProps> = ({
       <g className={animated ? "xero-boot-zero-br" : undefined}>
         <path
           d={STADIUM_RING_PATH}
-          fill="#eb5848"
+          fill="var(--xero-accent, #eb5848)"
           fillRule="evenodd"
           clipPath={`url(#${clipBrId})`}
         />
@@ -61,7 +61,7 @@ export const XeroMark: React.FC<XeroMarkProps> = ({
       {/* Flat-terminal diagonal slash cutting cleanly through the 0 */}
       <polygon
         points="26.43,3.5 32.05,3.5 13.57,36.5 7.95,36.5"
-        fill="#eb5848"
+        fill="var(--xero-accent, #eb5848)"
         className={animated ? "xero-boot-zero-slash" : undefined}
       />
     </svg>

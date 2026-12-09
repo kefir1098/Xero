@@ -56,6 +56,8 @@ export const App: React.FC = () => {
   const closeContextMenu = useLibraryStore((s) => s.closeContextMenu);
 
   const activeTabId = useLibraryStore((s) => s.activeTabId);
+  const tabTransitionDir = useLibraryStore((s) => s.tabTransitionDir);
+  const tabTransitionSeq = useLibraryStore((s) => s.tabTransitionSeq);
   useLibraryStore((s) => s.searchQuery);
   useLibraryStore((s) => s.sortBy);
   useLibraryStore((s) => s.focusedIndex);
@@ -193,6 +195,12 @@ export const App: React.FC = () => {
 
   // Used to show a hint when running under a plain browser (Vite only).
   const nativeWindow = isTauriRuntime();
+  const stageAnimClass =
+    tabTransitionDir > 0
+      ? "xero-tab-enter-right"
+      : tabTransitionDir < 0
+        ? "xero-tab-enter-left"
+        : "xero-stage-enter";
 
   return (
     <div
@@ -214,7 +222,7 @@ export const App: React.FC = () => {
 
       {/* Helpful banner if opened in a regular browser instead of the native Tauri window */}
       {!nativeWindow && (
-        <div className="relative z-30 mx-auto mt-2 rounded-full border border-amber-300 bg-amber-50 px-4 py-1 text-xs font-semibold text-amber-800 shadow-xs dark:border-amber-500/40 dark:bg-amber-500/12 dark:text-amber-300">
+        <div className="relative z-30 mx-auto mt-2 rounded-[6px] border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           Browser preview detected — launch the native desktop app via{" "}
           <code className="font-mono font-bold">npm run tauri dev</code> or{" "}
           <code className="font-mono font-bold">aurora-desk.exe</code>.
@@ -228,24 +236,29 @@ export const App: React.FC = () => {
             Loading Library...
           </div>
         </div>
-      ) : activeTabId === "achievements" ? (
-        <AchievementsView />
-      ) : filteredGames.length === 0 ? (
-        <EmptyLibraryState hasTotalGames={games.length > 0} />
-      ) : viewMode === "carousel" ? (
-        <>
-          {/* Carousel + title are centered together as one group so the red
-              scrubber sits directly above the game title (no leftover gap). */}
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-            <CoverCarousel3D games={filteredGames} />
-            <FocusedGameHud game={focusedGame} />
-          </div>
-        </>
       ) : (
-        <>
-          <CleanGridView games={filteredGames} />
-          <FocusedGameHud game={focusedGame} compact />
-        </>
+        <div
+          key={`${activeTabId}::${viewMode}::${tabTransitionSeq}`}
+          className={`relative z-20 flex min-h-0 flex-1 flex-col ${stageAnimClass}`}
+        >
+          {activeTabId === "achievements" ? (
+            <AchievementsView />
+          ) : filteredGames.length === 0 ? (
+            <EmptyLibraryState hasTotalGames={games.length > 0} />
+          ) : viewMode === "carousel" ? (
+            /* Carousel + title are centered together as one group so the scrubber
+               sits directly above the game title (no leftover gap). */
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+              <CoverCarousel3D games={filteredGames} />
+              <FocusedGameHud game={focusedGame} />
+            </div>
+          ) : (
+            <>
+              <CleanGridView games={filteredGames} />
+              <FocusedGameHud game={focusedGame} compact />
+            </>
+          )}
+        </div>
       )}
 
       {/* Bottom controller legend (Xbox/PlayStation face buttons). */}

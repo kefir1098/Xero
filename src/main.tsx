@@ -11,13 +11,17 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "@/App";
 import { AchievementToastOverlay } from "@/components/achievements/AchievementToastOverlay";
+import { initAccentBootSync } from "@/lib/accent";
 import { initThemeBootSync } from "@/lib/theme";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import "@/index.css";
 
-// Synchronously apply `.dark` before first paint and keep system/storage in sync.
+// Synchronously apply `.dark` and accent CSS variables before first paint and keep storage in sync.
 initThemeBootSync((isDark, mode) => {
   useLibraryStore.getState().syncResolvedTheme(isDark, mode);
+});
+initAccentBootSync((hex) => {
+  useLibraryStore.getState().syncAccentColor(hex);
 });
 
 // Tauri opens the toast window with `?overlay=toast`; everything else is the app.

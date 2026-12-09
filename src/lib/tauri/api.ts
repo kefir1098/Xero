@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type {
   AchievementItem,
+  AchievementUnlockNotice,
   ArtworkPreviewResult,
   Category,
   CoverLookupResult,
@@ -243,5 +244,10 @@ export const api = {
     return invoke<void>("test_achievement_toast", {
       gameTitle: gameTitle ?? null,
     });
+  },
+
+  getPendingAchievementToast: async (): Promise<AchievementUnlockNotice | null> => {
+    assertTauri();
+    return invoke<AchievementUnlockNotice | null>("get_pending_achievement_toast");
   },
 };

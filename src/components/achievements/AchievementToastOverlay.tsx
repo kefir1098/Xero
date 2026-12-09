@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Award, CheckCircle2 } from "lucide-react";
+import { XeroCheckIcon, XeroTrophyIcon } from "@/components/ui";
+import { applyAccentToDocument, readSavedAccentColor } from "@/lib/accent";
+import { api } from "@/lib/tauri";
 import { applyThemeToDocument, readSavedThemeMode } from "@/lib/theme";
 import type { AchievementUnlockNotice } from "@/types/models";
 
@@ -78,11 +80,10 @@ export const AchievementToastOverlay: React.FC = () => {
 
     let hideTimer = 0;
     let unlistenFn: (() => void) | null = null;
+    let disposed = false;
 
-    // Rust emits this event when an achievement is unlocked or test-fired.
-    // Ignore the immediate 260ms cold-start repeat if already displayed cleanly.
-    void listen<AchievementUnlockNotice>("show-achievement-toast", (event) => {
-      const payload = event.payload;
+    const showNotice = (payload: AchievementUnlockNotice) => {
+      if (disposed) return;
       const key = `${payload.gameId}::${payload.achievementTitle}`;
       const now = Date.now();
       if (
@@ -94,8 +95,9 @@ export const AchievementToastOverlay: React.FC = () => {
       }
       lastShownRef.current = { key, at: now };
 
-      // Re-read latest theme preference each time the toast pops up.
+      // Re-read latest theme & accent preferences each time the toast pops up.
       applyThemeToDocument(readSavedThemeMode());
+      applyAccentToDocument(readSavedAccentColor());
       setImgError(false);
       setNotice(payload);
       setVisible(true);
@@ -105,11 +107,24 @@ export const AchievementToastOverlay: React.FC = () => {
       hideTimer = window.setTimeout(() => {
         setVisible(false);
       }, 4200);
+    };
+
+    // Rust emits this event when an achievement is unlocked or test-fired.
+    // Also pull any active pending toast in case WebView2 finished mounting slightly after emit.
+    void listen<AchievementUnlockNotice>("show-achievement-toast", (event) => {
+      showNotice(event.payload);
     }).then((fn) => {
       unlistenFn = fn;
+      void api
+        .getPendingAchievementToast()
+        .then((pending) => {
+          if (pending) showNotice(pending);
+        })
+        .catch(() => {});
     });
 
     return () => {
+      disposed = true;
       window.clearTimeout(hideTimer);
       if (unlistenFn) unlistenFn();
     };
@@ -122,13 +137,14 @@ export const AchievementToastOverlay: React.FC = () => {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-transparent p-2.5">
       <div
-        className={`flex w-full items-center gap-3.5 rounded-2xl border border-slate-900/[0.08] bg-[#fbfcfd]/96 px-3.5 py-3 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.20)] backdrop-blur-xl transition-all duration-300 ease-out dark:border-white/[0.09] dark:bg-[#161921]/96 dark:text-slate-100 dark:shadow-[0_16px_38px_rgba(0,0,0,0.65)] ${
+        className={`relative flex w-full items-center gap-3.5 overflow-hidden rounded-lg border border-slate-900/[0.10] bg-[#fbfcfd] px-4 py-3 text-slate-900 shadow-[0_10px_28px_rgba(15,23,42,0.16)] transition-all duration-300 ease-out dark:border-white/[0.10] dark:bg-[#161921] dark:text-slate-100 dark:shadow-[0_14px_34px_rgba(0,0,0,0.62)] ${
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "translate-y-3 scale-95 opacity-0"
         }`}
       >
-        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200/70 dark:bg-white/[0.07]">
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-xero-accent" />
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-200/70 dark:bg-white/[0.07]">
           {showIcon ? (
             <img
               src={notice.iconUrl}
@@ -137,7 +153,7 @@ export const AchievementToastOverlay: React.FC = () => {
               className="h-full w-full object-cover"
             />
           ) : (
-            <Award className="h-5 w-5 text-amber-500" />
+            <XeroTrophyIcon className="h-5 w-5 text-amber-500" />
           )}
         </div>
 
@@ -152,7 +168,7 @@ export const AchievementToastOverlay: React.FC = () => {
           )}
         </div>
 
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-400" />
+        <XeroCheckIcon className="h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-400" />
       </div>
     </div>
   );

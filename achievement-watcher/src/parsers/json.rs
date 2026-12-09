@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use serde_json::Value;
@@ -33,12 +34,27 @@ impl AchievementParser for JsonAchievementParser {
             serde_json::from_str(content).map_err(|e| format!("Invalid JSON: {e}"))?;
 
         if let Some(arr) = root.as_array() {
-            return Ok(parse_object_array(arr));
+            let direct = parse_object_array(arr);
+            if !direct.is_empty() {
+                return Ok(direct);
+            }
+            let mut steam_cache = Vec::new();
+            let mut seen = HashSet::new();
+            collect_steam_librarycache_items(&root, &mut steam_cache, &mut seen);
+            return Ok(steam_cache);
         }
 
         if let Some(obj) = root.as_object() {
             if let Some(arr) = obj.get("achievements").and_then(|v| v.as_array()) {
                 return Ok(parse_object_array(arr));
+            }
+            if obj.get("bAchieved").is_some() {
+                let mut steam_cache = Vec::new();
+                let mut seen = HashSet::new();
+                collect_steam_librarycache_items(&root, &mut steam_cache, &mut seen);
+                if !steam_cache.is_empty() {
+                    return Ok(steam_cache);
+                }
             }
             return Ok(parse_key_map(obj));
         }
@@ -186,6 +202,69 @@ fn parse_key_map(map: &serde_json::Map<String, Value>) -> Vec<ParsedAchievement>
     out
 }
 
+/// Extracts achievement items from Steam's nested `userdata/<id>/config/librarycache/<appid>.json`
+/// tuple/object structure (`{"strID": ..., "strName": ..., "strDescription": ..., "bAchieved": ..., "rtUnlocked": ...}`).
+fn collect_steam_librarycache_items(
+    val: &Value,
+    out: &mut Vec<ParsedAchievement>,
+    seen: &mut HashSet<String>,
+) {
+    match val {
+        Value::Object(map) => {
+            if map.contains_key("bAchieved") {
+                let api_name = map
+                    .get("strID")
+                    .and_then(|v| v.as_str())
+                    .or_else(|| map.get("strName").and_then(|v| v.as_str()))
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+
+                if let Some(api) = api_name {
+                    let dedup_key = api.to_ascii_lowercase();
+                    if seen.insert(dedup_key) {
+                        let title = map
+                            .get("strName")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(ToString::to_string)
+                            .or_else(|| Some(humanize_api_name(api)));
+                        let description = map
+                            .get("strDescription")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(ToString::to_string);
+                        let unlocked = value_truthy(map.get("bAchieved"));
+                        let unlocked_at = if unlocked {
+                            value_timestamp(map.get("rtUnlocked"))
+                        } else {
+                            None
+                        };
+                        out.push(ParsedAchievement {
+                            api_name: api.to_string(),
+                            title,
+                            description,
+                            icon_url: None,
+                            unlocked,
+                            unlocked_at,
+                        });
+                    }
+                }
+            }
+            for v in map.values() {
+                collect_steam_librarycache_items(v, out, seen);
+            }
+        }
+        Value::Array(arr) => {
+            for v in arr {
+                collect_steam_librarycache_items(v, out, seen);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::JsonAchievementParser;
@@ -241,5 +320,47 @@ mod tests {
         assert_eq!(parsed[1].title.as_deref(), Some("Second"));
         assert_eq!(parsed[1].icon_url.as_deref(), Some("x.jpg"));
         assert!(parsed[1].unlocked);
+    }
+
+    #[test]
+    fn parses_steam_librarycache_nested_json() {
+        let content = r#"[
+            ["achievements", {
+                "data": {
+                    "vecAchieved": [
+                        {
+                            "strID": "ACH_BOSS_1",
+                            "strName": "First Boss",
+                            "strDescription": "Defeated the first boss",
+                            "bAchieved": true,
+                            "rtUnlocked": 1700000200
+                        }
+                    ],
+                    "vecUnachieved": [
+                        {
+                            "strID": "ACH_BOSS_2",
+                            "strName": "Second Boss",
+                            "strDescription": "Defeated the second boss",
+                            "bAchieved": false,
+                            "rtUnlocked": 0
+                        }
+                    ]
+                }
+            }]
+        ]"#;
+
+        let parsed = JsonAchievementParser
+            .parse(content)
+            .expect("Steam librarycache JSON must parse");
+        assert_eq!(parsed.len(), 2);
+        let first = parsed.iter().find(|a| a.api_name == "ACH_BOSS_1").unwrap();
+        assert!(first.unlocked);
+        assert!(first.unlocked_at.is_some());
+        assert_eq!(first.title.as_deref(), Some("First Boss"));
+        assert_eq!(first.description.as_deref(), Some("Defeated the first boss"));
+
+        let second = parsed.iter().find(|a| a.api_name == "ACH_BOSS_2").unwrap();
+        assert!(!second.unlocked);
+        assert_eq!(second.unlocked_at, None);
     }
 }

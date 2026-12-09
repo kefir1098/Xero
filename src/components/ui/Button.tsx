@@ -13,31 +13,31 @@ import { cn } from "./cn";
  * submits a form by accident). Pass `type="submit"` explicitly when needed.
  */
 
-/** Always-applied classes: rounding, focus ring, disabled state, cursor. */
+/** Always-applied classes: keycap radius, cursor, focus-reset, disabled state. */
 const BUTTON_BASE =
-  "rounded-full cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea5545]/60 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
+  "rounded-[6px] cursor-pointer select-none focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50";
 
 /**
  * Visual variants:
- * - `primary`   coral gradient pill (main call-to-action: Launch, Save)
- * - `secondary` white bordered (default; neutral actions: Cancel)
- * - `danger`    soft rose tint (destructive icon actions)
- * - `subtle`    translucent coral chip with icon + label
- * - `icon`      borderless square icon button (medium gray)
- * - `iconMuted` like `icon` but lighter (secondary toolbar buttons)
+ * - `primary`   chamfered matte coral key (main CTA: Launch, Save)
+ * - `secondary` crisp anodized keycap button (Cancel, Sync, Settings actions)
+ * - `danger`    restrained rose key (destructive icon actions)
+ * - `subtle`    low-emphasis coral key with border + icon
+ * - `icon`      ghost hardware icon key (reveals hairline border on hover)
+ * - `iconMuted` lighter ghost icon key (close/secondary toolbar buttons)
  */
 export const BUTTON_VARIANTS = {
   primary:
-    "bg-gradient-to-b from-[#f57262] to-[#ea5545] text-xs font-bold tracking-wider uppercase text-white transition-[filter,opacity] hover:brightness-105",
+    "xero-btn-primary text-xs font-extrabold tracking-[0.12em] uppercase text-xero-accent-fg",
   secondary:
-    "border border-slate-200 bg-white transition-colors hover:bg-slate-50 dark:border-white/[0.10] dark:bg-[#222732] dark:text-slate-200 dark:hover:bg-[#2a303d]",
+    "xero-btn-secondary text-xs font-bold focus-visible:ring-2 focus-visible:ring-xero-accent/55",
   danger:
-    "bg-rose-50 p-2 text-rose-600 transition-colors hover:bg-rose-100 dark:bg-rose-500/12 dark:text-rose-400 dark:hover:bg-rose-500/20",
+    "rounded-[6px] border border-rose-500/25 bg-rose-500/10 p-2 text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/18 active:translate-y-[0.5px] focus-visible:ring-2 focus-visible:ring-rose-500/50 dark:text-rose-400",
   subtle:
-    "inline-flex items-center gap-1.5 bg-[#f06252]/12 px-3.5 py-1.5 text-xs font-bold text-[#df4d3d] transition-colors hover:bg-[#f06252]/20 dark:bg-[#f06252]/16 dark:text-[#ff7a6b] dark:hover:bg-[#f06252]/24",
-  icon: "flex items-center justify-center text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-white",
+    "inline-flex items-center gap-1.5 rounded-[6px] border border-xero-accent/30 bg-xero-accent/10 px-3.5 py-1.5 text-xs font-bold text-xero-accent-text transition-colors hover:border-xero-accent/50 hover:bg-xero-accent/18 active:translate-y-[0.5px] focus-visible:ring-2 focus-visible:ring-xero-accent/50 dark:text-xero-accent-text-dark",
+  icon: "xero-btn-ghost flex items-center justify-center text-slate-500 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-xero-accent/55 dark:text-slate-400 dark:hover:text-white",
   iconMuted:
-    "flex items-center justify-center text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-500 dark:hover:bg-white/[0.08] dark:hover:text-slate-200",
+    "xero-btn-ghost flex items-center justify-center text-slate-400 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-xero-accent/55 dark:text-slate-500 dark:hover:text-slate-200",
 } as const;
 
 /**

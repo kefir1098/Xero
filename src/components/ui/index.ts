@@ -27,3 +27,5 @@ export type { TextInputProps } from "./TextInput";
 export { Toggle } from "./Toggle";
 // Shared class-string presets (modal panel, white surface, input base).
 export { MODAL_PANEL_CLASS, SURFACE_CLASS, TEXT_INPUT_CLASS } from "./styles";
+// Bespoke Swiss-stencil hardware symbols matching the XERO mark.
+export * from "./XeroIcons";

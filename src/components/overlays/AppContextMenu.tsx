@@ -1,14 +1,14 @@
 import React from "react";
-import {
-  Edit3,
-  FolderOpen,
-  Info,
-  Play,
-  Sparkles,
-  Star,
-  Trash2,
-} from "lucide-react";
 
+import {
+  XeroEditIcon,
+  XeroFolderIcon,
+  XeroImageIcon,
+  XeroInfoIcon,
+  XeroStarIcon,
+  XeroStartIcon,
+  XeroTrashIcon,
+} from "@/components/ui";
 import { api } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
 
@@ -31,7 +31,7 @@ export const AppContextMenu: React.FC = () => {
         top: Math.min(contextMenu.y, window.innerHeight - 230),
       }}
       onClick={(e) => e.stopPropagation()}
-      className="fixed z-50 w-52 overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-[0_18px_40px_rgba(15,23,42,0.16)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#191d25]/96 dark:shadow-[0_22px_50px_rgba(0,0,0,0.62)]"
+      className="fixed z-50 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:border-white/[0.08] dark:bg-[#14171e] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)]"
     >
       <button
         type="button"
@@ -39,9 +39,9 @@ export const AppContextMenu: React.FC = () => {
           closeContextMenu();
           void useLibraryStore.getState().triggerLaunchWithEffect(contextGame.id);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#df4d3d] hover:bg-[#f06252]/10 dark:text-[#ff7868] dark:hover:bg-[#f06252]/16"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-bold text-xero-accent-text hover:bg-xero-accent/10 dark:text-xero-accent-text-dark dark:hover:bg-xero-accent/16"
       >
-        <Play className="h-3.5 w-3.5 fill-current" />
+        <XeroStartIcon className="h-3.5 w-3.5" />
         <span>Launch Game</span>
       </button>
 
@@ -51,9 +51,9 @@ export const AppContextMenu: React.FC = () => {
           closeContextMenu();
           useLibraryStore.getState().setDetailsOpen(true);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
       >
-        <Info className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+        <XeroInfoIcon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
         <span>Quick Details</span>
       </button>
 
@@ -63,12 +63,13 @@ export const AppContextMenu: React.FC = () => {
           closeContextMenu();
           void useLibraryStore.getState().toggleFavorite(contextGame.id);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
       >
-        <Star
+        <XeroStarIcon
+          filled={contextGame.isFavorite}
           className={`h-3.5 w-3.5 ${
             contextGame.isFavorite
-              ? "fill-amber-400 text-amber-400"
+              ? "text-xero-accent"
               : "text-slate-400 dark:text-slate-500"
           }`}
         />
@@ -83,9 +84,9 @@ export const AppContextMenu: React.FC = () => {
             .getState()
             .requestCoverLookup([contextGame], "manual", true);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
       >
-        <Sparkles className="h-3.5 w-3.5 text-[#eb5747]" />
+        <XeroImageIcon className="h-3.5 w-3.5 text-xero-accent" />
         <span>Auto-Find Cover Art</span>
       </button>
 
@@ -95,9 +96,9 @@ export const AppContextMenu: React.FC = () => {
           closeContextMenu();
           useLibraryStore.getState().openEditGameModal(contextGame);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
       >
-        <Edit3 className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+        <XeroEditIcon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
         <span>Edit Metadata</span>
       </button>
 
@@ -107,9 +108,9 @@ export const AppContextMenu: React.FC = () => {
           closeContextMenu();
           void api.openContainingFolder(contextGame.executablePath);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.07]"
       >
-        <FolderOpen className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+        <XeroFolderIcon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
         <span>Open Containing Folder</span>
       </button>
 
@@ -121,9 +122,9 @@ export const AppContextMenu: React.FC = () => {
           closeContextMenu();
           void useLibraryStore.getState().removeGame(contextGame.id);
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/14"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/14"
       >
-        <Trash2 className="h-3.5 w-3.5" />
+        <XeroTrashIcon className="h-3.5 w-3.5" />
         <span>Remove from Library</span>
       </button>
     </div>

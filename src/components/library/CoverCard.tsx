@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from "react";
-import { Star } from "lucide-react";
+import { XeroStarIcon } from "@/components/ui";
 import { getGameTheme, getTitleMonogram, useArtworkUrl } from "@/lib/artwork";
 import type { GameRecord } from "@/types/models";
 
@@ -84,12 +84,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
           </div>
 
           <div className="relative my-auto flex items-center justify-center py-4">
-            <div
-              className="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/20 bg-white/[0.08] backdrop-blur-xs"
-              style={{
-                boxShadow: `0 0 36px -6px ${theme.accent}88`,
-              }}
-            >
+            <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06]">
               <span className="text-2xl font-extrabold tracking-widest text-white">
                 {monogram}
               </span>
@@ -130,8 +125,8 @@ export const CoverCard: React.FC<CoverCardProps> = ({
         {renderArtworkSurface()}
         <div className="aurora-cover-sheen pointer-events-none absolute inset-0 opacity-50" />
         {game.isFavorite && (
-          <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 ring-1 ring-white/30">
-            <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+          <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#111318]/85 ring-1 ring-white/15">
+            <XeroStarIcon filled className="h-3.5 w-3.5 text-xero-accent" />
           </div>
         )}
       </div>
@@ -288,11 +283,11 @@ export const CoverCard: React.FC<CoverCardProps> = ({
                 x2="100%"
                 y2="100%"
               >
-                <stop offset="0%" stopColor="rgba(255,255,255,0.48)" />
-                <stop offset="28%" stopColor="rgba(125,211,252,0.24)" />
+                <stop offset="0%" stopColor="rgba(255,255,255,0.34)" />
+                <stop offset="28%" stopColor="rgba(226,232,240,0.14)" />
                 <stop offset="50%" stopColor="rgba(255,255,255,0.02)" />
-                <stop offset="74%" stopColor="rgba(244,114,182,0.22)" />
-                <stop offset="100%" stopColor="rgba(255,255,255,0.42)" />
+                <stop offset="74%" stopColor="rgba(226,232,240,0.12)" />
+                <stop offset="100%" stopColor="rgba(255,255,255,0.28)" />
               </linearGradient>
             </defs>
 
@@ -396,7 +391,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
           >
             {game.title}
           </span>
-          <span className="h-1.5 w-1.5 rounded-full bg-[#f06252]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-xero-accent" />
         </div>
       </div>
 
@@ -467,7 +462,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
             background: theme.coverGradient,
           }}
           className={`xero-crisp-3d relative h-full w-full overflow-hidden rounded-l-[3px] rounded-r-[8px] transition-shadow duration-300 ${
-            isFocused ? "shadow-[0_8px_28px_rgba(240,98,82,0.24)]" : ""
+            isFocused ? "shadow-[0_14px_32px_rgba(0,0,0,0.34)]" : ""
           }`}
         >
           {renderArtworkSurface()}
@@ -498,8 +493,8 @@ export const CoverCard: React.FC<CoverCardProps> = ({
           <div className="pointer-events-none absolute inset-0 rounded-l-[3px] rounded-r-[8px] ring-1 ring-inset ring-white/30" />
 
           {game.isFavorite && (
-            <div className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 shadow-sm ring-1 ring-white/35 backdrop-blur-xs">
-              <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+            <div className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-[5px] bg-[#111318]/88 ring-1 ring-white/15">
+              <XeroStarIcon filled className="h-4 w-4 text-xero-accent" />
             </div>
           )}
         </div>

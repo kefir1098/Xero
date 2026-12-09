@@ -38,7 +38,7 @@ export const TitleBar: React.FC = () => {
       />
 
       {/* Windows-style caption controls (minimize / maximize / fullscreen / close). */}
-      <div className="flex h-8 items-center rounded-bl-lg bg-[#e6e9ef]/80 backdrop-blur-md dark:bg-[#1c2029]/85">
+      <div className="flex h-8 items-center rounded-bl-lg border-b border-l border-slate-900/[0.08] bg-[#eceef2] dark:border-white/[0.08] dark:bg-[#181c24]">
         <button
           type="button"
           onClick={() => void windowControls.minimize()}
@@ -65,7 +65,7 @@ export const TitleBar: React.FC = () => {
           }}
           className={`flex h-8 w-10 items-center justify-center transition hover:bg-black/[0.06] dark:hover:bg-white/[0.08] ${
             isFullscreen
-              ? "text-[#eb5747]"
+              ? "text-xero-accent"
               : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           }`}
           title="Toggle Fullscreen (F11 / Alt+Enter)"

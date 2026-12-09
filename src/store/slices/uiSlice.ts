@@ -1,13 +1,28 @@
 import type { ThemeMode, ViewMode } from "@/types/models";
+import {
+  ACCENT_STORAGE_KEY,
+  applyAccentToDocument,
+  DEFAULT_ACCENT_COLOR,
+  normalizeAccentHex,
+} from "@/lib/accent";
 import { applyThemeToDocument, THEME_STORAGE_KEY } from "@/lib/theme";
 import {
+  playUiConfirm,
+  playUiTick,
+  UI_DENSITY_STORAGE_KEY,
+  UI_SOUNDS_STORAGE_KEY,
+} from "@/lib/uiSound";
+import {
   bootGuards,
+  savedAccentColor,
   savedBootIntro,
   savedBootSound,
   savedCoverPolicy,
   savedGoldbergSourceDir,
   savedMinimize,
   savedThemeMode,
+  savedUiDensity,
+  savedUiSounds,
   savedViewMode,
 } from "@/store/helpers";
 import type { LibraryStoreState, SettingsTab } from "@/store/types";
@@ -19,6 +34,8 @@ import type { StoreSlice } from "@/store/slices/types";
 export type UiSlice = Pick<
   LibraryStoreState,
   | "activeTabId"
+  | "tabTransitionDir"
+  | "tabTransitionSeq"
   | "searchQuery"
   | "sortBy"
   | "viewMode"
@@ -26,6 +43,10 @@ export type UiSlice = Pick<
   | "focusedIndex"
   | "themeMode"
   | "isDark"
+  | "accentColor"
+  | "uiDensity"
+  | "uiSoundsEnabled"
+  | "selectedAchievementGameId"
   | "minimizeOnLaunch"
   | "autoCoverPolicy"
   | "bootIntroEnabled"
@@ -58,6 +79,13 @@ export type UiSlice = Pick<
   | "setThemeMode"
   | "toggleTheme"
   | "syncResolvedTheme"
+  | "setAccentColor"
+  | "resetAccentColor"
+  | "syncAccentColor"
+  | "setUiDensity"
+  | "setUiSoundsEnabled"
+  | "openAchievementsForGame"
+  | "setSelectedAchievementGameId"
   | "setAutoCoverPolicy"
   | "setBootIntroEnabled"
   | "setBootSoundEnabled"
@@ -80,6 +108,8 @@ export type UiSlice = Pick<
 
 export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
   activeTabId: "all",
+  tabTransitionDir: 0,
+  tabTransitionSeq: 0,
   searchQuery: "",
   sortBy: "title-asc",
   viewMode: savedViewMode === "grid" ? "grid" : "carousel",
@@ -88,6 +118,10 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
 
   themeMode: savedThemeMode,
   isDark: applyThemeToDocument(savedThemeMode),
+  accentColor: applyAccentToDocument(savedAccentColor),
+  uiDensity: savedUiDensity,
+  uiSoundsEnabled: savedUiSounds,
+  selectedAchievementGameId: null,
   minimizeOnLaunch: savedMinimize,
   autoCoverPolicy: savedCoverPolicy,
   bootIntroEnabled: savedBootIntro,
@@ -121,7 +155,23 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
 
   // ---- Navigation & filtering --------------------------------------------------
   setActiveTab: (tabId) => {
-    set({ activeTabId: tabId, focusedIndex: 0, contextMenu: null });
+    const currentId = get().activeTabId;
+    if (currentId === tabId) return;
+    const tabs = get().getFilterTabs();
+    const oldIdx = tabs.findIndex((t) => t.id === currentId);
+    const newIdx = tabs.findIndex((t) => t.id === tabId);
+    const dir: -1 | 0 | 1 =
+      oldIdx !== -1 && newIdx !== -1 ? (newIdx > oldIdx ? 1 : -1) : 0;
+    if (get().uiSoundsEnabled) {
+      playUiTick();
+    }
+    set({
+      activeTabId: tabId,
+      focusedIndex: 0,
+      contextMenu: null,
+      tabTransitionDir: dir,
+      tabTransitionSeq: get().tabTransitionSeq + 1,
+    });
   },
 
   cycleFilterTab: (delta) => {
@@ -130,7 +180,17 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
     const currentIdx = tabs.findIndex((t) => t.id === get().activeTabId);
     const base = currentIdx === -1 ? 0 : currentIdx;
     const nextIdx = (base + delta + tabs.length) % tabs.length;
-    set({ activeTabId: tabs[nextIdx].id, focusedIndex: 0, contextMenu: null });
+    if (tabs[nextIdx].id === get().activeTabId) return;
+    if (get().uiSoundsEnabled) {
+      playUiTick();
+    }
+    set({
+      activeTabId: tabs[nextIdx].id,
+      focusedIndex: 0,
+      contextMenu: null,
+      tabTransitionDir: delta >= 0 ? 1 : -1,
+      tabTransitionSeq: get().tabTransitionSeq + 1,
+    });
   },
 
   setSearchQuery: (query) => {
@@ -143,13 +203,13 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
 
   setViewMode: (viewMode) => {
     localStorage.setItem("aurora.viewMode", viewMode);
-    set({ viewMode, contextMenu: null });
+    set({ viewMode, contextMenu: null, tabTransitionDir: 0 });
   },
 
   toggleViewMode: () => {
     const next: ViewMode = get().viewMode === "carousel" ? "grid" : "carousel";
     localStorage.setItem("aurora.viewMode", next);
-    set({ viewMode: next, contextMenu: null });
+    set({ viewMode: next, contextMenu: null, tabTransitionDir: 0 });
   },
 
   setGridColumns: (gridColumns) => set({ gridColumns: Math.max(2, gridColumns) }),
@@ -169,6 +229,9 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
     if (list.length === 0) return;
     const next = Math.max(0, Math.min(get().focusedIndex + delta, list.length - 1));
     if (next !== get().focusedIndex) {
+      if (get().uiSoundsEnabled) {
+        playUiTick();
+      }
       set({ focusedIndex: next, contextMenu: null });
     }
   },
@@ -200,6 +263,69 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => ({
       isDark,
       themeMode: mode ?? s.themeMode,
     }));
+  },
+
+  setAccentColor: (hex: string) => {
+    const normalized = normalizeAccentHex(hex);
+    if (!normalized) return;
+    localStorage.setItem(ACCENT_STORAGE_KEY, normalized);
+    applyAccentToDocument(normalized);
+    set({ accentColor: normalized });
+  },
+
+  resetAccentColor: () => {
+    get().setAccentColor(DEFAULT_ACCENT_COLOR);
+  },
+
+  syncAccentColor: (hex: string) => {
+    const normalized = normalizeAccentHex(hex) ?? DEFAULT_ACCENT_COLOR;
+    set({ accentColor: normalized });
+  },
+
+  setUiDensity: (density) => {
+    localStorage.setItem(UI_DENSITY_STORAGE_KEY, density);
+    set({ uiDensity: density });
+  },
+
+  setUiSoundsEnabled: (enabled) => {
+    localStorage.setItem(UI_SOUNDS_STORAGE_KEY, String(enabled));
+    set({ uiSoundsEnabled: enabled });
+    if (enabled) {
+      playUiConfirm();
+    }
+  },
+
+  openAchievementsForGame: (gameId) => {
+    const currentId = get().activeTabId;
+    const tabs = get().getFilterTabs();
+    const oldIdx = tabs.findIndex((t) => t.id === currentId);
+    const newIdx = tabs.findIndex((t) => t.id === "achievements");
+    const dir: -1 | 0 | 1 =
+      currentId === "achievements"
+        ? get().tabTransitionDir
+        : oldIdx !== -1 && newIdx !== -1
+          ? newIdx > oldIdx
+            ? 1
+            : -1
+          : 0;
+    if (get().uiSoundsEnabled) {
+      playUiConfirm();
+    }
+    set({
+      activeTabId: "achievements",
+      selectedAchievementGameId: gameId,
+      isDetailsOpen: false,
+      contextMenu: null,
+      tabTransitionDir: dir,
+      tabTransitionSeq:
+        currentId !== "achievements"
+          ? get().tabTransitionSeq + 1
+          : get().tabTransitionSeq,
+    });
+  },
+
+  setSelectedAchievementGameId: (gameId) => {
+    set({ selectedAchievementGameId: gameId });
   },
 
   setMinimizeOnLaunch: (val) => {

@@ -99,13 +99,21 @@ pub fn store_loaded_achievements(
         .map_err(|e| format!("Failed to insert achievement '{}': {e}", ach.title))?;
     }
 
+    let steam_app_id = bundle.steam_app_id.as_deref().unwrap_or("").trim();
     conn.execute(
         "UPDATE games
          SET achievement_status = ?2,
              achievement_source = ?3,
-             achievement_file_path = ?4
+             achievement_file_path = ?4,
+             steam_app_id = COALESCE(NULLIF(?5, ''), steam_app_id)
          WHERE id = ?1",
-        params![game_id, bundle.status, bundle.source, bundle.file_path],
+        params![
+            game_id,
+            bundle.status,
+            bundle.source,
+            bundle.file_path,
+            steam_app_id
+        ],
     )
     .map_err(|e| format!("Failed to update game achievement status: {e}"))?;
 

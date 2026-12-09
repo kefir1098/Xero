@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  FolderOpen,
-  Loader2,
-  Settings,
-  ShieldCheck,
-  Wand2,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Loader2, Settings, ShieldCheck } from "lucide-react";
 
-import { Button, cn, Modal, MODAL_PANEL_CLASS } from "@/components/ui";
+import {
+  Button,
+  cn,
+  Modal,
+  MODAL_PANEL_CLASS,
+  XeroAutoTrackIcon,
+  XeroCloseIcon,
+  XeroFolderIcon,
+} from "@/components/ui";
 import type { GameRecord, SteamApiInspection } from "@/types/models";
 
 const ANTI_CHEAT_WARNING =
@@ -71,14 +71,10 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           className="absolute top-4 right-4 h-8 w-8"
           title="Cancel"
         >
-          <X className="h-4 w-4" />
+          <XeroCloseIcon className="h-4 w-4" />
         </Button>
 
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f06252]/12 text-[#eb5747]">
-          <Wand2 className="h-6 w-6" />
-        </div>
-
-        <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+        <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
           Enable Auto-Tracking?
         </h2>
 
@@ -102,7 +98,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
             disabled={busy}
             onChange={(event) => setAppId(event.target.value.replace(/[^\d]/g, ""))}
             placeholder="e.g. 286690"
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 font-mono text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100 dark:placeholder-slate-500"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-mono text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-100 dark:placeholder-slate-500"
           />
           {!validAppId && (
             <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
@@ -116,7 +112,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Original DLL Backup (.xero_backup)</span>
           </div>
-          <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
+          <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#101319]">
             {inspection.dlls.map((dll) => (
               <div key={dll.path} className="min-w-0">
                 <div className="truncate font-mono text-[10px] text-slate-600 dark:text-slate-300">
@@ -138,20 +134,20 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
         <div className="mt-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              <FolderOpen className="h-3.5 w-3.5 text-[#eb5747]" />
+              <XeroFolderIcon className="h-3.5 w-3.5 text-xero-accent" />
               <span>Local Source Folder</span>
             </div>
             <button
               type="button"
               disabled={busy}
               onClick={onOpenSettings}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#eb5747] hover:underline disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-xero-accent-text hover:underline disabled:opacity-50 dark:text-xero-accent-text-dark"
             >
               <Settings className="h-3 w-3" />
               <span>Change in Settings</span>
             </button>
           </div>
-          <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/85">
+          <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#101319]">
             <div className="truncate font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
               {sourceDir || "No local Goldberg / CODEX folder selected"}
             </div>
@@ -170,7 +166,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           </div>
         </div>
 
-        <div className="mt-4 flex gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3.5 dark:border-amber-500/35 dark:bg-amber-500/10">
+        <div className="mt-4 flex gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <p className="text-[11px] leading-relaxed font-semibold text-amber-800 dark:text-amber-200">
             {ANTI_CHEAT_WARNING}
@@ -181,7 +177,7 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
           <Button
             onClick={onCancel}
             disabled={busy}
-            className="px-5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+            className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
           >
             Cancel
           </Button>
@@ -190,12 +186,12 @@ export const GoldbergSetupDialog: React.FC<GoldbergSetupDialogProps> = ({
             variant="primary"
             disabled={!canConfirm}
             onClick={() => onConfirm(trimmedAppId)}
-            className="inline-flex items-center gap-1.5 px-6 py-2 shadow-[0_8px_20px_rgba(239,90,74,0.36)]"
+            className="inline-flex items-center gap-1.5 px-5 py-2"
           >
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Wand2 className="h-3.5 w-3.5" />
+              <XeroAutoTrackIcon className="h-3.5 w-3.5" />
             )}
             <span>{busy ? "Enabling..." : "Enable"}</span>
           </Button>

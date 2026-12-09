@@ -26,8 +26,8 @@ use crate::db;
 use crate::goldberg_setup;
 use crate::launcher::{launch_and_monitor_game, reveal_in_explorer};
 use crate::models::{
-    AchievementItem, ArtworkPreviewResult, Category, CoverLookupResult, DashboardBootstrap,
-    DroppedFileInspection, EmulatorProfile, GameAchievementsResponse, GameRecord,
+    AchievementItem, AchievementUnlockNotice, ArtworkPreviewResult, Category, CoverLookupResult,
+    DashboardBootstrap, DroppedFileInspection, EmulatorProfile, GameAchievementsResponse, GameRecord,
     GoldbergRestoreResponse, GoldbergSetupResponse, GoldbergSourceValidation, ScanFolder,
     ScanReport, SteamApiInspection, UpsertEmulatorPayload, UpsertGamePayload,
     UpsertScanFolderPayload, WatcherStatus,
@@ -631,6 +631,11 @@ pub fn set_watcher_mode(state: State<'_, AppState>, mode: String) -> WatcherStat
 #[tauri::command]
 pub fn test_achievement_toast(state: State<'_, AppState>, game_title: Option<String>) {
     state.achievement_bridge.trigger_test_unlock(game_title);
+}
+
+#[tauri::command]
+pub fn get_pending_achievement_toast() -> Option<AchievementUnlockNotice> {
+    crate::watcher::get_pending_achievement_toast()
 }
 
 #[tauri::command]

@@ -42,7 +42,7 @@ impl XeroAchievementBridge {
     pub fn new(app: AppHandle, db: Arc<Mutex<Connection>>, app_data_dir: &Path) -> Self {
         let schema_cache_dir = app_data_dir.join("achievement-schema-cache");
         let config = WatcherConfig {
-            mode: WatcherMode::AutoWhilePlaying,
+            mode: WatcherMode::AlwaysOn,
             debounce_ms: 400,
             poll_interval_ms: 150,
             queue_interval_ms: 4500,
@@ -181,29 +181,14 @@ impl XeroAchievementBridge {
 
     /// Registers or refreshes a game's achievement watch target(s) in the standalone module.
     pub fn register_game(&self, game: &GameRecord) {
-        if crate::goldberg_setup::is_goldberg_save_path(&game.achievement_file_path) {
-            if let Some(app_id) = crate::goldberg_setup::app_id_from_save_path(
-                &game.achievement_file_path,
-            )
-            .and_then(|id| id.parse::<u32>().ok())
-            {
-                let save_paths =
-                    crate::goldberg_setup::goldberg_save_paths(&app_id.to_string());
-                if !save_paths.is_empty() {
-                    self.register_goldberg_sources(game, app_id, &save_paths);
-                    return;
-                }
-            }
-        }
-
         if let Some(target) = target_from_game(game) {
             self.watcher.add_watch_path(target);
         }
 
         let emu_cfg = detect_local_emu_config(&game.executable_path);
-        let app_id_str = emu_cfg
-            .as_ref()
-            .map(|cfg| cfg.app_id.clone())
+        let app_id_str = (!game.steam_app_id.trim().is_empty())
+            .then(|| game.steam_app_id.trim().to_string())
+            .or_else(|| emu_cfg.as_ref().map(|cfg| cfg.app_id.clone()))
             .or_else(|| detect_local_steam_app_id(&game.executable_path).map(|(id, _)| id))
             .or_else(|| crate::goldberg_setup::app_id_from_save_path(&game.achievement_file_path));
 
@@ -212,15 +197,17 @@ impl XeroAchievementBridge {
                 let game_dir = Path::new(&game.executable_path).parent();
                 self.register_discovered_sources(game, app_id_num, game_dir);
 
-                if emu_cfg.as_ref().is_some_and(|cfg| cfg.is_codex_like)
-                    || crate::goldberg_setup::is_codex_save_path(&game.achievement_file_path)
+                let user_name = emu_cfg.as_ref().and_then(|cfg| cfg.user_name.as_deref());
+                let mut extra_paths = expected_emu_save_paths(id_str, user_name);
+
+                let steam_root = find_steam_root_from_path(Path::new(&game.executable_path));
+                if let Some(cache_file) =
+                    find_local_steam_cache_file(steam_root.as_deref(), id_str)
                 {
-                    let codex_paths = crate::goldberg_setup::codex_save_paths(
-                        id_str,
-                        emu_cfg.as_ref().and_then(|cfg| cfg.user_name.as_deref()),
-                    );
-                    self.register_extra_watch_paths(game, app_id_num, &codex_paths);
+                    extra_paths.push(cache_file);
                 }
+
+                self.register_extra_watch_paths(game, app_id_num, &extra_paths);
             }
         }
     }
@@ -923,14 +910,50 @@ fn same_path(a: &Path, b: &Path) -> bool {
         .eq_ignore_ascii_case(&b.to_string_lossy())
 }
 
+fn expected_emu_save_paths(app_id: &str, user_name: Option<&str>) -> Vec<PathBuf> {
+    let mut paths = crate::goldberg_setup::goldberg_save_paths(app_id);
+    paths.extend(crate::goldberg_setup::codex_save_paths(app_id, user_name));
+
+    if let Some(public) = std::env::var_os("PUBLIC").map(PathBuf::from) {
+        let online_fix = public.join("Documents").join("OnlineFix").join(app_id);
+        paths.push(online_fix.join("Stats").join("Achievements.ini"));
+        paths.push(online_fix.join("Achievements.ini"));
+    }
+
+    if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        paths.push(
+            appdata
+                .join("EMPRESS")
+                .join(app_id)
+                .join("remote")
+                .join(app_id)
+                .join("achievements.ini"),
+        );
+        paths.push(appdata.join("EMPRESS").join(app_id).join("achievements.ini"));
+        paths.push(
+            appdata
+                .join("SmartSteamEmu")
+                .join(app_id)
+                .join("achievements.ini"),
+        );
+    }
+
+    paths
+}
+
 fn target_from_game(game: &GameRecord) -> Option<WatchTarget> {
     let raw_path = game.achievement_file_path.trim();
     if raw_path.is_empty() {
         return None;
     }
 
-    let steam_app_id = detect_local_steam_app_id(&game.executable_path)
-        .and_then(|(app_id, _)| app_id.parse::<u32>().ok())
+    let steam_app_id = (!game.steam_app_id.trim().is_empty())
+        .then(|| game.steam_app_id.trim().parse::<u32>().ok())
+        .flatten()
+        .or_else(|| {
+            detect_local_steam_app_id(&game.executable_path)
+                .and_then(|(app_id, _)| app_id.parse::<u32>().ok())
+        })
         .or_else(|| {
             crate::goldberg_setup::app_id_from_save_path(raw_path)
                 .and_then(|id| id.parse::<u32>().ok())

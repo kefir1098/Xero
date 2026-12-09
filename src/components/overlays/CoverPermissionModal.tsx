@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Search, Sparkles, X } from "lucide-react";
-import { Button, Checkbox, cn, Modal, MODAL_PANEL_CLASS } from "@/components/ui";
+import { Loader2 } from "lucide-react";
+import {
+  Button,
+  Checkbox,
+  cn,
+  Modal,
+  MODAL_PANEL_CLASS,
+  XeroCloseIcon,
+  XeroSearchIcon,
+} from "@/components/ui";
 import { useLibraryStore } from "@/store/useLibraryStore";
 
 /**
@@ -69,8 +77,8 @@ export const CoverPermissionModal: React.FC = () => {
       {/* Live progress while covers are being searched/downloaded. */}
       {coverProgress.active && (
         <div className="pointer-events-none fixed top-12 left-1/2 z-50 -translate-x-1/2">
-          <div className="flex items-center gap-3 rounded-full border border-white bg-white/92 px-5 py-2 shadow-[0_14px_34px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#181b22]/95 dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#eb5747]" />
+          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 shadow-[0_10px_28px_rgba(15,23,42,0.12)] dark:border-white/[0.08] dark:bg-[#181c24] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
+            <Loader2 className="h-4 w-4 animate-spin text-xero-accent" />
             <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
               Finding cover ({coverProgress.current}/{coverProgress.total})
             </span>
@@ -99,14 +107,10 @@ export const CoverPermissionModal: React.FC = () => {
               className="absolute top-4 right-4 h-8 w-8"
               title="No Thanks (Esc)"
             >
-              <X className="h-4 w-4" />
+              <XeroCloseIcon className="h-4 w-4" />
             </Button>
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f06252]/12 text-[#eb5747]">
-              <ImagePlus className="h-6 w-6" />
-            </div>
-
-            <h2 className="mt-4 text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
               {count === 1
                 ? "Automatically Find Game Cover?"
                 : `Automatically Find Covers for ${count} Games?`}
@@ -130,7 +134,7 @@ export const CoverPermissionModal: React.FC = () => {
                   </span>
                 </div>
                 <div className="relative flex items-center">
-                  <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
+                  <XeroSearchIcon className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
                   <input
                     ref={firstInputRef}
                     type="text"
@@ -143,12 +147,12 @@ export const CoverPermissionModal: React.FC = () => {
                       }))
                     }
                     placeholder="Enter exact game title (e.g. Hades, Elden Ring...)"
-                    className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder-slate-400 shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100 dark:placeholder-slate-500"
+                    className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-100 dark:placeholder-slate-500"
                   />
                 </div>
               </div>
             ) : (
-              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/80 p-3 dark:border-white/[0.08] dark:bg-[#12151b]/80">
+              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#101319]">
                 {coverPrompt.items.map((item, idx) => (
                   <div key={item.gameId} className="space-y-1">
                     <div className="truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
@@ -165,7 +169,7 @@ export const CoverPermissionModal: React.FC = () => {
                         }))
                       }
                       placeholder="Enter game name..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#181b22] dark:text-slate-100 dark:placeholder-slate-500"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#181c24] dark:text-slate-100 dark:placeholder-slate-500"
                     />
                   </div>
                 ))}
@@ -211,9 +215,9 @@ export const CoverPermissionModal: React.FC = () => {
                 id="aurora-cover-prompt-submit"
                 type="submit"
                 variant="primary"
-                className="inline-flex items-center gap-1.5 px-6 py-2 shadow-[0_8px_20px_rgba(239,90,74,0.36)]"
+                className="inline-flex items-center gap-1.5 px-5 py-2"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <XeroSearchIcon className="h-3.5 w-3.5" />
                 <span>Yes, Find {count === 1 ? "Cover" : "Covers"}</span>
               </Button>
             </div>

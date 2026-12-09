@@ -25,6 +25,7 @@ export interface GameRecord {
   achievementStatus: "unloaded" | "loaded" | "unsupported" | string;
   achievementSource: string;
   achievementFilePath: string;
+  steamAppId?: string;
   achievementsUnlocked: number;
   achievementsTotal: number;
 }

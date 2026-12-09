@@ -1,23 +1,19 @@
 import React, { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  Bell,
-  CheckCircle2,
-  Eye,
-  FolderOpen,
-  Monitor,
-  Moon,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+import { AlertCircle, Eye } from "lucide-react";
 
-import { cn, Toggle } from "@/components/ui";
+import {
+  cn,
+  Toggle,
+  XeroBellIcon,
+  XeroCheckIcon,
+  XeroFolderIcon,
+  XeroImageIcon,
+} from "@/components/ui";
 import { api, isTauriRuntime, pickFolder, windowControls } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type {
   AutoCoverPolicy,
   GoldbergSourceValidation,
-  ThemeMode,
   WatcherMode,
   WatcherStatus,
 } from "@/types/models";
@@ -41,12 +37,10 @@ const ROW_CLASS =
   "flex flex-wrap items-center justify-between gap-4 px-3 py-3.5 transition-colors hover:bg-slate-900/[0.035] focus-within:bg-slate-900/[0.035] dark:hover:bg-white/[0.035] dark:focus-within:bg-white/[0.035]";
 
 const ROW_ACTION_BTN_CLASS =
-  "inline-flex items-center gap-1.5 rounded-full border border-slate-900/[0.10] bg-white/80 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-white hover:text-slate-900 disabled:opacity-40 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-slate-200 dark:hover:bg-white/[0.10] dark:hover:text-white";
+  "xero-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold disabled:opacity-40";
 
 /** Settings → Console Settings: calm console-style horizontal rows. */
 export const ConsoleSettingsTab: React.FC = () => {
-  const themeMode = useLibraryStore((s) => s.themeMode);
-  const setThemeMode = useLibraryStore((s) => s.setThemeMode);
   const minimizeOnLaunch = useLibraryStore((s) => s.minimizeOnLaunch);
   const setMinimizeOnLaunch = useLibraryStore((s) => s.setMinimizeOnLaunch);
   const autoCoverPolicy = useLibraryStore((s) => s.autoCoverPolicy);
@@ -67,7 +61,7 @@ export const ConsoleSettingsTab: React.FC = () => {
   const showToast = useLibraryStore((s) => s.showToast);
 
   const [watcherStatus, setWatcherStatus] = useState<WatcherStatus>({
-    mode: "running_only",
+    mode: "always",
     active: false,
     watchedCount: 0,
   });
@@ -154,46 +148,6 @@ export const ConsoleSettingsTab: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-2">
-      {/* ---- APPEARANCE ----------------------------------------------------- */}
-      <section>
-        <h3 className={SECTION_LABEL_CLASS}>Appearance</h3>
-        <div className={LIST_GROUP_CLASS}>
-          <div className={ROW_CLASS}>
-            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Theme
-            </div>
-
-            <div className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.08] bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
-              {(
-                [
-                  { id: "light", label: "Light", Icon: Sun },
-                  { id: "dark", label: "Dark", Icon: Moon },
-                  { id: "system", label: "System", Icon: Monitor },
-                ] as Array<{ id: ThemeMode; label: string; Icon: typeof Sun }>
-              ).map(({ id, label, Icon }) => {
-                const active = themeMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setThemeMode(id)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition",
-                      active
-                        ? "bg-[#eb5747] text-white"
-                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ---- STARTUP -------------------------------------------------------- */}
       <section>
         <h3 className={SECTION_LABEL_CLASS}>Startup</h3>
@@ -253,7 +207,7 @@ export const ConsoleSettingsTab: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 rounded-full border border-slate-900/[0.10] bg-white/80 px-3 py-1.5 dark:border-white/[0.10] dark:bg-white/[0.04]">
+              <div className="flex items-center gap-2 rounded-lg border border-slate-900/[0.10] bg-white px-3 py-1.5 dark:border-white/[0.09] dark:bg-[#1d212b]">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     watcherStatus.mode === "always"
@@ -270,7 +224,7 @@ export const ConsoleSettingsTab: React.FC = () => {
                     void handleWatcherModeChange(e.target.value as WatcherMode)
                   }
                   aria-label="Achievement Watcher Mode"
-                  className="cursor-pointer bg-transparent text-xs font-bold text-slate-800 focus:outline-none dark:bg-[#181b22] dark:text-slate-100"
+                  className="cursor-pointer bg-transparent text-xs font-bold text-slate-800 focus:outline-none dark:bg-[#1d212b] dark:text-slate-100"
                 >
                   <option value="running_only">Auto While Playing</option>
                   <option value="always">
@@ -285,7 +239,7 @@ export const ConsoleSettingsTab: React.FC = () => {
                 onClick={() => void api.testAchievementToast("XERO")}
                 className={ROW_ACTION_BTN_CLASS}
               >
-                <Bell className="h-3.5 w-3.5 text-[#eb5747]" />
+                <XeroBellIcon className="h-3.5 w-3.5 text-xero-accent" />
                 <span>Test Popup</span>
               </button>
             </div>
@@ -311,7 +265,7 @@ export const ConsoleSettingsTab: React.FC = () => {
 
                 <span
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold",
                     goldbergValidation.valid
                       ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
                       : hasGoldbergPath
@@ -320,7 +274,7 @@ export const ConsoleSettingsTab: React.FC = () => {
                   )}
                 >
                   {goldbergValidation.valid ? (
-                    <CheckCircle2 className="h-3 w-3 shrink-0" />
+                    <XeroCheckIcon className="h-3 w-3 shrink-0" />
                   ) : (
                     <AlertCircle className="h-3 w-3 shrink-0" />
                   )}
@@ -335,14 +289,14 @@ export const ConsoleSettingsTab: React.FC = () => {
                 onClick={() => void handlePickGoldbergFolder()}
                 className={ROW_ACTION_BTN_CLASS}
               >
-                <FolderOpen className="h-3.5 w-3.5 text-[#eb5747]" />
+                <XeroFolderIcon className="h-3.5 w-3.5 text-xero-accent" />
                 <span>{hasGoldbergPath ? "Change Folder" : "Select Folder"}</span>
               </button>
               {hasGoldbergPath && (
                 <button
                   type="button"
                   onClick={() => setGoldbergSourceDir("")}
-                  className="rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-900/[0.05] hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.07] dark:hover:text-slate-200"
+                  className="xero-btn-ghost cursor-pointer px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
                 >
                   Clear
                 </button>
@@ -373,7 +327,7 @@ export const ConsoleSettingsTab: React.FC = () => {
             <select
               value={autoCoverPolicy}
               onChange={(e) => setAutoCoverPolicy(e.target.value as AutoCoverPolicy)}
-              className="rounded-full border border-slate-900/[0.10] bg-white/80 px-3.5 py-1.5 text-xs font-bold text-slate-800 focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#181b22] dark:text-slate-100"
+              className="rounded-lg border border-slate-900/[0.10] bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#1d212b] dark:text-slate-100"
             >
               <option value="ask">Ask me first (Default)</option>
               <option value="always">Always find covers automatically</option>
@@ -405,7 +359,7 @@ export const ConsoleSettingsTab: React.FC = () => {
                 }}
                 className={ROW_ACTION_BTN_CLASS}
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#eb5747]" />
+                <XeroImageIcon className="h-3.5 w-3.5 text-xero-accent" />
                 <span>Upgrade to HD ({games.length})</span>
               </button>
               <button
@@ -415,9 +369,9 @@ export const ConsoleSettingsTab: React.FC = () => {
                   closeSettingsModal();
                   requestCoverLookup(missingCovers, "manual", false);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#f06252]/12 px-3.5 py-1.5 text-xs font-bold text-[#df4d3d] transition hover:bg-[#f06252]/20 disabled:opacity-40 dark:bg-[#f06252]/16 dark:text-[#ff7868] dark:hover:bg-[#f06252]/24"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-xero-accent/30 bg-xero-accent/12 px-3.5 py-1.5 text-xs font-bold text-xero-accent-text transition-colors hover:border-xero-accent/50 hover:bg-xero-accent/20 disabled:opacity-40 dark:bg-xero-accent/16 dark:text-xero-accent-text-dark dark:hover:bg-xero-accent/24"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <XeroImageIcon className="h-3.5 w-3.5" />
                 <span>Find Missing ({missingCovers.length})</span>
               </button>
             </div>
@@ -477,7 +431,7 @@ export const ConsoleSettingsTab: React.FC = () => {
                 onClick={() => void api.openContainingFolder(appDataDir)}
                 className={ROW_ACTION_BTN_CLASS}
               >
-                <FolderOpen className="h-3.5 w-3.5 text-[#eb5747]" />
+                <XeroFolderIcon className="h-3.5 w-3.5 text-xero-accent" />
                 <span>Open Folder</span>
               </button>
             )}

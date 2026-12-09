@@ -75,7 +75,7 @@ pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
             "SELECT id, title, platform, emulator_id, executable_path, working_dir, launch_args,
                     description, release_year, genre, cover_path, banner_path, is_favorite,
                     playtime_seconds, last_played, created_at, achievement_status, achievement_source,
-                    achievement_file_path
+                    achievement_file_path, steam_app_id
              FROM games
              ORDER BY title COLLATE NOCASE ASC",
         )
@@ -91,6 +91,7 @@ pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
             let raw_status: String = row.get(16)?;
             let raw_source: String = row.get(17)?;
             let achievement_file_path: String = row.get(18)?;
+            let steam_app_id: String = row.get(19)?;
             let (unlocked, total) = ach_counts.get(&id).copied().unwrap_or((0, 0));
             let source = if raw_source.trim().is_empty() {
                 infer_origin_label(&executable_path, &platform, emulator_id.as_deref())
@@ -119,6 +120,7 @@ pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
                 achievement_status: raw_status,
                 achievement_source: source,
                 achievement_file_path,
+                steam_app_id,
                 achievements_unlocked: unlocked,
                 achievements_total: total,
             })
@@ -156,7 +158,7 @@ pub fn get_game_by_id(conn: &Connection, game_id: &str) -> Result<GameRecord, St
         "SELECT id, title, platform, emulator_id, executable_path, working_dir, launch_args,
                 description, release_year, genre, cover_path, banner_path, is_favorite,
                 playtime_seconds, last_played, created_at, achievement_status, achievement_source,
-                achievement_file_path
+                achievement_file_path, steam_app_id
          FROM games WHERE id = ?1",
         params![game_id],
         |row| {
@@ -167,6 +169,7 @@ pub fn get_game_by_id(conn: &Connection, game_id: &str) -> Result<GameRecord, St
             let raw_status: String = row.get(16)?;
             let raw_source: String = row.get(17)?;
             let achievement_file_path: String = row.get(18)?;
+            let steam_app_id: String = row.get(19)?;
             let source = if raw_source.trim().is_empty() {
                 infer_origin_label(&executable_path, &platform, emulator_id.as_deref())
             } else {
@@ -194,6 +197,7 @@ pub fn get_game_by_id(conn: &Connection, game_id: &str) -> Result<GameRecord, St
                 achievement_status: raw_status,
                 achievement_source: source,
                 achievement_file_path,
+                steam_app_id,
                 achievements_unlocked: unlocked,
                 achievements_total: total,
             })

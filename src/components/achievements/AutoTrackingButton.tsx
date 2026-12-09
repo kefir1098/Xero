@@ -1,8 +1,9 @@
 import React from "react";
-import { Loader2, RotateCcw, Wand2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { XeroAutoTrackIcon, XeroRestoreIcon } from "@/components/ui";
 
 interface AutoTrackingButtonProps {
-  /** True when a `.xero_backup` already exists (Goldberg DLLs are installed). */
+  /** True when a `.xero_backup` already exists (emulator DLLs are installed). */
   active: boolean;
   busy?: boolean;
   disabled?: boolean;
@@ -10,8 +11,8 @@ interface AutoTrackingButtonProps {
 }
 
 /**
- * Subtle pill that offers the opt-in Goldberg setup, or restores the original
- * Steam API DLL when the setup is already active.
+ * Hardware-console key button for opt-in Goldberg/CODEX auto-tracking,
+ * or 1-click restoration of the original Steam API DLL.
  */
 export const AutoTrackingButton: React.FC<AutoTrackingButtonProps> = ({
   active,
@@ -20,8 +21,8 @@ export const AutoTrackingButton: React.FC<AutoTrackingButtonProps> = ({
   onClick,
 }) => {
   const className = active
-    ? "inline-flex h-9 items-center gap-2 rounded-full bg-[#f06252]/12 px-4 text-[11px] font-bold tracking-[0.12em] uppercase text-[#df4d3d] ring-1 ring-[#f06252]/30 transition hover:bg-[#f06252]/20 disabled:opacity-50 dark:bg-[#f06252]/16 dark:text-[#ff7a6b] dark:ring-[#f06252]/35 dark:hover:bg-[#f06252]/24"
-    : "inline-flex h-9 items-center gap-2 rounded-full border border-slate-900/[0.12] bg-white/80 px-4 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] transition hover:bg-white disabled:opacity-50 dark:border-white/[0.12] dark:bg-[#1a1e27]/90 dark:text-[#e6e9f2] dark:hover:bg-[#232835]";
+    ? "inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-xero-accent/40 bg-xero-accent/12 px-4 text-[11px] font-bold tracking-[0.12em] uppercase text-xero-accent-text transition-colors hover:border-xero-accent/55 hover:bg-xero-accent/18 active:translate-y-[1px] disabled:opacity-50 dark:bg-xero-accent/16 dark:text-xero-accent-text-dark dark:hover:bg-xero-accent/22"
+    : "xero-btn-secondary inline-flex h-9 cursor-pointer items-center gap-2 px-4 text-[11px] font-bold tracking-[0.12em] uppercase disabled:opacity-50";
 
   return (
     <button
@@ -38,9 +39,9 @@ export const AutoTrackingButton: React.FC<AutoTrackingButtonProps> = ({
       {busy ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
       ) : active ? (
-        <RotateCcw className="h-3.5 w-3.5" />
+        <XeroRestoreIcon className="h-3.5 w-3.5" />
       ) : (
-        <Wand2 className="h-3.5 w-3.5 text-[#eb5747]" />
+        <XeroAutoTrackIcon className="h-3.5 w-3.5 text-xero-accent" />
       )}
       <span>{active ? "RESTORE ORIGINAL" : "AUTO-TRACKING"}</span>
     </button>

@@ -1,6 +1,7 @@
 import React from "react";
-import { Check, FolderOpen } from "lucide-react";
+import { Check } from "lucide-react";
 
+import { XeroFolderIcon } from "@/components/ui";
 import type { Category, EmulatorProfile, UpsertGamePayload } from "@/types/models";
 
 interface GameMetadataFieldsProps {
@@ -15,7 +16,7 @@ interface GameMetadataFieldsProps {
 }
 
 const FIELD_CLASS =
-  "rounded-xl border border-slate-200 bg-white shadow-2xs focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:shadow-none dark:placeholder-slate-500 dark:focus:border-[#f06252]";
+  "rounded-lg border border-slate-200 bg-white focus:border-xero-accent focus:outline-none dark:border-white/[0.10] dark:bg-[#101319] dark:placeholder-slate-500 dark:focus:border-xero-accent";
 
 /** Right column of the game editor: executable path and metadata fields. */
 export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
@@ -49,9 +50,9 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
           <button
             type="button"
             onClick={onBrowseExecutable}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/[0.10] dark:bg-[#222732] dark:text-slate-200 dark:hover:bg-[#2a303d]"
+            className="xero-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
-            <FolderOpen className="h-3.5 w-3.5 text-[#f06252]" />
+            <XeroFolderIcon className="h-3.5 w-3.5 text-xero-accent" />
             Browse
           </button>
         </div>
@@ -158,10 +159,10 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
             <button
               type="button"
               onClick={onBrowseWorkingDir}
-              className="rounded-xl border border-slate-200 bg-white px-2.5 text-slate-600 shadow-2xs hover:bg-slate-50 dark:border-white/[0.10] dark:bg-[#222732] dark:text-slate-300 dark:hover:bg-[#2a303d]"
+              className="xero-btn-secondary cursor-pointer px-2.5"
               title="Select Working Directory"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
+              <XeroFolderIcon className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -196,13 +197,13 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => onToggleCategory(cat.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition ${
                     checked
-                      ? "bg-[#f06252]/14 text-[#df4d3d] ring-1 ring-[#f06252]/40 dark:bg-[#f06252]/20 dark:text-[#ff7868]"
+                      ? "bg-xero-accent/14 text-xero-accent-text ring-1 ring-xero-accent/40 dark:bg-xero-accent/20 dark:text-xero-accent-text-dark"
                       : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 dark:bg-[#1c2029] dark:text-slate-300 dark:ring-white/[0.10] dark:hover:text-white"
                   }`}
                 >
-                  {checked && <Check className="h-3 w-3 text-[#e04f3f] dark:text-[#ff7868]" />}
+                  {checked && <Check className="h-3 w-3 text-xero-accent-text dark:text-xero-accent-text-dark" />}
                   <span>{cat.name}</span>
                 </button>
               );

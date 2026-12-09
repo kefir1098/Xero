@@ -1,8 +1,16 @@
 import React, { useState } from "react";
-import { FolderOpen, FolderPlus, FolderSync, Plus, Trash2 } from "lucide-react";
 
 import { formatLastPlayed } from "@/lib/artwork";
-import { Button, cn, SURFACE_CLASS, TextInput } from "@/components/ui";
+import {
+  Button,
+  cn,
+  SURFACE_CLASS,
+  TextInput,
+  XeroFolderIcon,
+  XeroPlusIcon,
+  XeroSyncIcon,
+  XeroTrashIcon,
+} from "@/components/ui";
 import { pickFolder } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
 
@@ -74,7 +82,7 @@ export const WatchedFoldersTab: React.FC = () => {
         className={cn(SURFACE_CLASS, "space-y-4 p-5")}
       >
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-          <FolderPlus className="h-4 w-4 text-[#f06252]" />
+          <XeroFolderIcon className="h-4 w-4 text-xero-accent" />
           <span>Register Local Directory for Auto-Scan</span>
         </div>
 
@@ -92,9 +100,9 @@ export const WatchedFoldersTab: React.FC = () => {
               const picked = await pickFolder("Select Game or ROM Folder");
               if (picked) setFolderPath(picked);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/[0.10] dark:bg-[#222732] dark:text-slate-200 dark:hover:bg-[#2a303d]"
+            className="xero-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
-            <FolderOpen className="h-3.5 w-3.5 text-[#f06252]" />
+            <XeroFolderIcon className="h-3.5 w-3.5 text-xero-accent" />
             Browse Folder
           </button>
         </div>
@@ -109,7 +117,7 @@ export const WatchedFoldersTab: React.FC = () => {
               onChange={(e) =>
                 handleScanModeChange(e.target.value as "pc" | "emulator")
               }
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-100"
             >
               <option value="pc">PC Executables (.exe / .lnk / .bat)</option>
               <option value="emulator">Emulator ROM Directory</option>
@@ -124,7 +132,7 @@ export const WatchedFoldersTab: React.FC = () => {
               <select
                 value={selectedEmuId}
                 onChange={(e) => handleFolderEmulatorSelect(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-100"
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-100"
               >
                 {emulators.map((emu) => (
                   <option key={emu.id} value={emu.id}>
@@ -143,7 +151,7 @@ export const WatchedFoldersTab: React.FC = () => {
               type="text"
               value={folderExts}
               onChange={(e) => setFolderExts(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-700 focus:border-[#f06252] focus:outline-none dark:border-white/[0.10] dark:bg-[#12151b] dark:text-slate-200"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-700 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-200"
             />
           </div>
 
@@ -157,7 +165,7 @@ export const WatchedFoldersTab: React.FC = () => {
               max={6}
               value={recursiveDepth}
               onChange={(e) => setRecursiveDepth(Number(e.target.value))}
-              className="mt-2.5 w-full accent-[#eb5747]"
+              className="mt-2.5 w-full accent-xero-accent"
             />
           </div>
         </div>
@@ -167,9 +175,9 @@ export const WatchedFoldersTab: React.FC = () => {
             type="submit"
             variant="primary"
             disabled={isScanning}
-            className="inline-flex items-center gap-2 px-5 py-2 shadow-[0_8px_20px_rgba(239,90,74,0.3)] disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 disabled:opacity-50"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <XeroPlusIcon className="h-3.5 w-3.5" />
             <span>Add & Scan Folder</span>
           </Button>
         </div>
@@ -182,65 +190,64 @@ export const WatchedFoldersTab: React.FC = () => {
         </h3>
 
         {scanFolders.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-xs text-slate-500 dark:border-white/[0.14] dark:bg-[#151820]/70 dark:text-slate-400">
+          <div className="rounded-lg border border-dashed border-slate-300 bg-white/50 p-6 text-center text-xs text-slate-500 dark:border-white/[0.12] dark:bg-[#101319] dark:text-slate-400">
             No watched folders configured yet. Add a games or ROM directory above to discover titles automatically.
           </div>
         ) : (
-          scanFolders.map((folder) => {
-            const mappedEmu = folder.emulatorId
-              ? emulators.find((e) => e.id === folder.emulatorId)
-              : null;
-            return (
-              <div
-                key={folder.id}
-                className={cn(
-                  SURFACE_CLASS,
-                  "flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                )}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
-                    {folder.folderPath}
+          <div className="divide-y divide-slate-900/[0.06] border-y border-slate-900/[0.06] dark:divide-white/[0.06] dark:border-white/[0.06]">
+            {scanFolders.map((folder) => {
+              const mappedEmu = folder.emulatorId
+                ? emulators.find((e) => e.id === folder.emulatorId)
+                : null;
+              return (
+                <div
+                  key={folder.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 transition-colors hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.025]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+                      {folder.folderPath}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="rounded-md bg-slate-900/[0.05] px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-white/[0.07] dark:text-slate-200">
+                        {folder.scanMode === "pc"
+                          ? "PC Executables"
+                          : mappedEmu
+                            ? `${mappedEmu.name} (${mappedEmu.platform})`
+                            : "Emulator"}
+                      </span>
+                      <span>Depth: {folder.recursiveDepth}</span>
+                      <span className="font-mono text-slate-400 dark:text-slate-500">
+                        {folder.extensions}
+                      </span>
+                      <span>
+                        • Last scan: {formatLastPlayed(folder.lastScanned)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="rounded-md bg-[#f06252]/12 px-2 py-0.5 text-[10px] font-bold text-[#df4d3d] dark:bg-[#f06252]/18 dark:text-[#ff7868]">
-                      {folder.scanMode === "pc"
-                        ? "PC Executables"
-                        : mappedEmu
-                          ? `${mappedEmu.name} (${mappedEmu.platform})`
-                          : "Emulator"}
-                    </span>
-                    <span>Depth: {folder.recursiveDepth}</span>
-                    <span className="font-mono text-slate-400 dark:text-slate-500">
-                      {folder.extensions}
-                    </span>
-                    <span>
-                      • Last scan: {formatLastPlayed(folder.lastScanned)}
-                    </span>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isScanning}
-                    onClick={() => void runLibraryScan(folder.id)}
-                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/[0.10] dark:bg-[#222732] dark:text-slate-200 dark:hover:bg-[#2a303d]"
-                  >
-                    <FolderSync className="h-3.5 w-3.5 text-[#f06252]" />
-                    Scan
-                  </button>
-                  <Button
-                    variant="danger"
-                    onClick={() => void removeScanFolder(folder.id)}
-                    title="Remove Watched Folder"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isScanning}
+                      onClick={() => void runLibraryScan(folder.id)}
+                      className="xero-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+                    >
+                      <XeroSyncIcon className="h-3.5 w-3.5 text-xero-accent" />
+                      Scan
+                    </button>
+                    <Button
+                      variant="danger"
+                      onClick={() => void removeScanFolder(folder.id)}
+                      title="Remove Watched Folder"
+                    >
+                      <XeroTrashIcon className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

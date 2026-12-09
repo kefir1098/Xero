@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { FileUp, Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { CoverCard } from "@/components/library/CoverCard";
-import { useArtworkUrl } from "@/lib/artwork";
+import { XeroImportIcon, XeroSyncIcon } from "@/components/ui";
 import { api, pickAchievementFile } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type { AchievementItem, GameRecord, SteamApiInspection } from "@/types/models";
@@ -12,18 +12,30 @@ import { AchievementStatusPanel } from "./AchievementStatusPanel";
 import { AutoTrackingButton } from "./AutoTrackingButton";
 import { GoldbergSetupDialog } from "./GoldbergSetupDialog";
 
+export type AchievementSort =
+  | "default"
+  | "unlocked-first"
+  | "rarest"
+  | "common"
+  | "title-asc";
+
 /**
  * Achievements hub.
  *
- * Native PS5/SteamOS-inspired layout: left game sidebar, atmospheric Hero
- * header with cover-tinted backdrop & progress bar, flat filter bar, and a
- * responsive 3-column achievement tile grid with keyboard/gamepad navigation.
+ * Native PS5/SteamOS-inspired layout: left game sidebar, open console
+ * header, flat filter bar with sort, and 2-column achievement list.
  */
 export const AchievementsView: React.FC = () => {
   const games = useLibraryStore((s) => s.games);
   const syncGameRecord = useLibraryStore((s) => s.syncGameRecord);
   const showToast = useLibraryStore((s) => s.showToast);
   const setActiveTab = useLibraryStore((s) => s.setActiveTab);
+  const selectedAchievementGameId = useLibraryStore(
+    (s) => s.selectedAchievementGameId
+  );
+  const setSelectedAchievementGameId = useLibraryStore(
+    (s) => s.setSelectedAchievementGameId
+  );
   const goldbergSourceDir = useLibraryStore((s) => s.goldbergSourceDir);
   const openSettingsModal = useLibraryStore((s) => s.openSettingsModal);
   const settingsOpen = useLibraryStore((s) => s.settingsModal.open);
@@ -31,12 +43,13 @@ export const AchievementsView: React.FC = () => {
   const activeGameId = useLibraryStore((s) => s.activeGameId);
 
   const [selectedGameId, setSelectedGameId] = useState<string | null>(
-    games[0]?.id ?? null
+    selectedAchievementGameId ?? games[0]?.id ?? null
   );
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [fetchingRemote, setFetchingRemote] = useState(false);
   const [filterMode, setFilterMode] = useState<"all" | "unlocked" | "locked">("all");
+  const [sortMode, setSortMode] = useState<AchievementSort>("default");
   const [query, setQuery] = useState("");
   const [confirmCatalogLookup, setConfirmCatalogLookup] = useState(false);
   const [focusZone, setFocusZone] = useState<"sidebar" | "grid">("grid");
@@ -73,9 +86,11 @@ export const AchievementsView: React.FC = () => {
     };
   }, []);
 
-  const selectedCoverUrl = useArtworkUrl(
-    selectedGame?.bannerPath || selectedGame?.coverPath || ""
-  );
+  useEffect(() => {
+    if (selectedAchievementGameId) {
+      setSelectedGameId(selectedAchievementGameId);
+    }
+  }, [selectedAchievementGameId]);
 
   useEffect(() => {
     if (!selectedGame && games.length > 0) {
@@ -375,7 +390,7 @@ export const AchievementsView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab("all")}
-          className="mt-5 rounded-full bg-[#ee5a4a] px-7 py-2.5 text-xs font-extrabold tracking-[0.14em] uppercase text-white shadow-md hover:bg-[#e65141]"
+          className="xero-btn-primary mt-5 cursor-pointer px-6 py-2.5 text-xs font-extrabold tracking-[0.14em] uppercase text-xero-accent-fg"
         >
           Go to Shelf
         </button>
@@ -405,28 +420,51 @@ export const AchievementsView: React.FC = () => {
   const hasLoaded =
     selectedGame?.achievementStatus === "loaded" && achievements.length > 0;
 
-  const filteredAchievements = achievements.filter((a) => {
-    if (filterMode === "unlocked" && !a.unlocked) return false;
-    if (filterMode === "locked" && a.unlocked) return false;
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      return (
-        a.title.toLowerCase().includes(q) ||
-        a.description.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const filteredAchievements = achievements
+    .filter((a) => {
+      if (filterMode === "unlocked" && !a.unlocked) return false;
+      if (filterMode === "locked" && a.unlocked) return false;
+      if (query.trim()) {
+        const q = query.trim().toLowerCase();
+        return (
+          a.title.toLowerCase().includes(q) ||
+          a.description.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortMode === "unlocked-first") {
+        if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
+        return 0;
+      }
+      if (sortMode === "rarest") {
+        const ra = a.rarityPercent ?? Number.POSITIVE_INFINITY;
+        const rb = b.rarityPercent ?? Number.POSITIVE_INFINITY;
+        if (ra !== rb) return ra - rb;
+        return a.title.localeCompare(b.title);
+      }
+      if (sortMode === "common") {
+        const ra = a.rarityPercent ?? Number.NEGATIVE_INFINITY;
+        const rb = b.rarityPercent ?? Number.NEGATIVE_INFINITY;
+        if (ra !== rb) return rb - ra;
+        return a.title.localeCompare(b.title);
+      }
+      if (sortMode === "title-asc") {
+        return a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
+      }
+      return 0;
+    });
 
   const clampedTileIndex =
     filteredAchievements.length === 0
       ? 0
       : Math.max(0, Math.min(focusedAchIndex, filteredAchievements.length - 1));
 
-  // Reset tile index to 0 whenever the game, filter tab, or search text changes.
+  // Reset tile index to 0 whenever the game, filter tab, sort, or search text changes.
   useEffect(() => {
     setFocusedAchIndex(0);
-  }, [selectedGame?.id, filterMode, query]);
+  }, [selectedGame?.id, filterMode, sortMode, query]);
 
   // Fall back to sidebar focus when there is no achievement tile to highlight.
   useEffect(() => {
@@ -627,6 +665,7 @@ export const AchievementsView: React.FC = () => {
           selectedGameId={selectedGame?.id ?? null}
           onSelect={(id) => {
             setSelectedGameId(id);
+            setSelectedAchievementGameId(id);
             setFocusZone("sidebar");
           }}
           zoneActive={focusZone === "sidebar"}
@@ -640,172 +679,146 @@ export const AchievementsView: React.FC = () => {
         />
 
         {selectedGame && (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {/* ---- Atmospheric Hero Header ----------------------------------- */}
-            <div className="relative overflow-hidden rounded-2xl px-6 py-5 md:px-7 md:py-6">
-              {selectedCoverUrl && (
-                <>
-                  <img
-                    src={selectedCoverUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 h-full w-full scale-[1.04] object-cover object-center opacity-22 blur-[2px] transition-opacity duration-500 dark:opacity-28"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#f6f7f9] via-[#f6f7f9]/78 to-[#f6f7f9]/30 dark:from-[#111318] dark:via-[#111318]/78 dark:to-[#111318]/35"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#f6f7f9] via-[#f6f7f9]/55 to-transparent dark:from-[#111318] dark:via-[#111318]/55 dark:to-transparent"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#f6f7f9]/85 via-transparent to-transparent dark:from-[#111318]/85"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f6f7f9]/70 via-transparent to-transparent dark:from-[#111318]/75"
-                  />
-                </>
-              )}
+          <div
+            key={selectedGame.id}
+            className="xero-stage-enter flex min-h-0 min-w-0 flex-1 flex-col"
+          >
+            {/* ---- Open Console Hero Header ---------------------------------- */}
+            <div className="flex flex-col gap-5 pb-4 sm:flex-row sm:items-center md:gap-6">
+              {/* Left: flat vertical cover */}
+              <div className="w-24 shrink-0 overflow-hidden rounded-lg shadow-[0_8px_20px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/[0.08] sm:w-[100px] md:w-[108px] dark:shadow-[0_12px_28px_rgba(0,0,0,0.52)] dark:ring-white/[0.10]">
+                <CoverCard game={selectedGame} isFocused={false} variant="flat" />
+              </div>
 
-              <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center md:gap-7">
-                {/* Left: flat vertical cover */}
-                <div className="w-28 shrink-0 overflow-hidden rounded-xl shadow-[0_12px_28px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/[0.08] sm:w-32 md:w-36 dark:shadow-[0_16px_38px_rgba(0,0,0,0.62)] dark:ring-white/[0.10]">
-                  <CoverCard game={selectedGame} isFocused={false} variant="flat" />
-                </div>
+              {/* Right: title, progress bar, action buttons & Watching info */}
+              <div className="min-w-0 flex-1">
+                {!hasLoaded && (
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
+                    <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-slate-500 dark:text-slate-400">
+                      {selectedGame.platform || "PC"} ·{" "}
+                      {isSteamDetected
+                        ? "Steam Ready"
+                        : selectedGame.achievementStatus === "unsupported"
+                          ? "None"
+                          : "Not Loaded"}
+                    </span>
 
-                {/* Right: title, progress bar, action buttons & Watching info */}
-                <div className="min-w-0 flex-1">
-                  {!hasLoaded && (
-                    <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
-                      <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-slate-500 dark:text-slate-400">
-                        {selectedGame.platform || "PC"} ·{" "}
-                        {isSteamDetected
-                          ? "Steam Ready"
-                          : selectedGame.achievementStatus === "unsupported"
-                            ? "None"
-                            : "Not Loaded"}
-                      </span>
-
-                      {!isSteamDetected &&
-                        !isConsoleRom &&
-                        (selectedGame.achievementStatus === "unsupported" ? (
-                          <button
-                            type="button"
-                            disabled={fetchingRemote || syncingAll}
-                            onClick={() => void handleResetStatus()}
-                            className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
-                          >
-                            Reset Status
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={fetchingRemote || syncingAll}
-                            onClick={() => void handleLoadAchievements(false)}
-                            className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
-                          >
-                            Mark as None
-                          </button>
-                        ))}
-                    </div>
-                  )}
-
-                  <h3 className="truncate text-2xl font-extrabold tracking-[0.04em] uppercase text-[#1f242e] leading-tight md:text-[30px] dark:text-[#f3f5f9]">
-                    {selectedGame.title}
-                  </h3>
-
-                  {hasLoaded && (
-                    <div className="mt-3 max-w-md">
-                      <div className="flex items-center justify-between gap-3 text-[11px] font-bold tracking-[0.12em] uppercase">
-                        <span className="text-slate-600 dark:text-slate-300">
-                          Progress · {unlockedCount} / {totalCount} Unlocked
-                        </span>
-                        <span
-                          className={`tabular-nums ${
-                            completionPct > 0
-                              ? "text-[#eb5747] dark:text-[#ff7868]"
-                              : "text-slate-400 dark:text-slate-500"
-                          }`}
-                        >
-                          {completionPct}%
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/[0.10] dark:bg-white/[0.10]">
-                        <div
-                          style={{ width: `${completionPct}%` }}
-                          className="h-full rounded-full bg-[#eb5747] transition-[width] duration-300"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {loadingList ? (
-                    <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#eb5747]" />
-                      <span>Loading achievements...</span>
-                    </div>
-                  ) : hasLoaded ? (
-                    <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        disabled={fetchingRemote || syncingAll}
-                        onClick={() => void handleImportFromFile()}
-                        className="inline-flex h-9 items-center gap-2 rounded-full bg-[#ee5a4a] px-5 text-[11px] font-extrabold tracking-[0.12em] uppercase text-white transition hover:bg-[#e65141] disabled:opacity-50"
-                      >
-                        <FileUp className="h-3.5 w-3.5" />
-                        <span>Load File</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={fetchingRemote || syncingAll}
-                        onClick={() => void handleLoadAchievements(true)}
-                        className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-900/[0.12] bg-white/80 px-5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#2b303b] transition hover:bg-white disabled:opacity-50 dark:border-white/[0.12] dark:bg-[#1a1e27]/90 dark:text-[#e6e9f2] dark:hover:bg-[#232835]"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 text-[#eb5747] ${
-                            fetchingRemote ? "animate-spin" : ""
-                          }`}
-                        />
-                        <span>{fetchingRemote ? "Syncing..." : "Sync"}</span>
-                      </button>
-                      {showGoldbergButton && (
-                        <AutoTrackingButton
-                          active={goldbergActive}
-                          busy={goldbergBusy}
+                    {!isSteamDetected &&
+                      !isConsoleRom &&
+                      (selectedGame.achievementStatus === "unsupported" ? (
+                        <button
+                          type="button"
                           disabled={fetchingRemote || syncingAll}
-                          onClick={handleGoldbergAction}
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <AchievementStatusPanel
-                      selectedGame={selectedGame}
-                      isSteamDetected={isSteamDetected}
-                      isConsoleRom={isConsoleRom}
-                      fetchingRemote={fetchingRemote || syncingAll}
-                      confirmCatalogLookup={confirmCatalogLookup}
-                      onSetConfirmCatalogLookup={setConfirmCatalogLookup}
-                      onLoadAchievements={handleLoadAchievements}
-                      onImportFromFile={handleImportFromFile}
-                      showAutoTracking={showGoldbergButton}
-                      autoTrackingActive={goldbergActive}
-                      autoTrackingBusy={goldbergBusy}
-                      onAutoTracking={handleGoldbergAction}
-                    />
-                  )}
+                          onClick={() => void handleResetStatus()}
+                          className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
+                        >
+                          Reset Status
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={fetchingRemote || syncingAll}
+                          onClick={() => void handleLoadAchievements(false)}
+                          className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
+                        >
+                          Mark as None
+                        </button>
+                      ))}
+                  </div>
+                )}
 
-                  {selectedGame.achievementFilePath && (
-                    <div
-                      title={selectedGame.achievementFilePath}
-                      className="mt-2.5 max-w-xl truncate font-mono text-[10px] text-slate-500/90 dark:text-slate-400/80"
-                    >
-                      Watching: {selectedGame.achievementFilePath}
+                <h3 className="truncate text-xl font-extrabold tracking-[0.04em] uppercase text-[#1f242e] leading-tight md:text-[26px] dark:text-[#f3f5f9]">
+                  {selectedGame.title}
+                </h3>
+
+                {hasLoaded && (
+                  <div className="mt-2.5 max-w-sm">
+                    <div className="flex items-center justify-between gap-3 text-[11px] font-bold tracking-[0.12em] uppercase">
+                      <span className="text-slate-600 dark:text-slate-300">
+                        {unlockedCount} / {totalCount} Unlocked
+                      </span>
+                      <span
+                        className={`tabular-nums ${
+                          completionPct > 0
+                            ? "text-xero-accent-text dark:text-xero-accent-text-dark"
+                            : "text-slate-400 dark:text-slate-500"
+                        }`}
+                      >
+                        {completionPct}%
+                      </span>
                     </div>
-                  )}
-                </div>
+                    <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-[2px] bg-slate-900/[0.10] dark:bg-white/[0.10]">
+                      <div
+                        style={{ width: `${completionPct}%` }}
+                        className="h-full rounded-[2px] bg-xero-accent transition-[width] duration-300"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {loadingList ? (
+                  <div className="mt-3.5 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin text-xero-accent" />
+                    <span>Loading achievements...</span>
+                  </div>
+                ) : hasLoaded ? (
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={fetchingRemote || syncingAll}
+                      onClick={() => void handleImportFromFile()}
+                      className="xero-btn-primary inline-flex h-9 cursor-pointer items-center gap-2 px-4 text-[11px] font-extrabold tracking-[0.12em] uppercase text-xero-accent-fg disabled:opacity-50"
+                    >
+                      <XeroImportIcon className="h-3.5 w-3.5" />
+                      <span>Load File</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={fetchingRemote || syncingAll}
+                      onClick={() => void handleLoadAchievements(true)}
+                      className="xero-btn-secondary inline-flex h-9 cursor-pointer items-center gap-2 px-4 text-[11px] font-bold tracking-[0.12em] uppercase disabled:opacity-50"
+                    >
+                      <XeroSyncIcon
+                        className={`h-3.5 w-3.5 text-xero-accent ${
+                          fetchingRemote ? "animate-spin" : ""
+                        }`}
+                      />
+                      <span>{fetchingRemote ? "Syncing..." : "Sync"}</span>
+                    </button>
+                    {showGoldbergButton && (
+                      <AutoTrackingButton
+                        active={goldbergActive}
+                        busy={goldbergBusy}
+                        disabled={fetchingRemote || syncingAll}
+                        onClick={handleGoldbergAction}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <AchievementStatusPanel
+                    selectedGame={selectedGame}
+                    isSteamDetected={isSteamDetected}
+                    isConsoleRom={isConsoleRom}
+                    fetchingRemote={fetchingRemote || syncingAll}
+                    confirmCatalogLookup={confirmCatalogLookup}
+                    onSetConfirmCatalogLookup={setConfirmCatalogLookup}
+                    onLoadAchievements={handleLoadAchievements}
+                    onImportFromFile={handleImportFromFile}
+                    showAutoTracking={showGoldbergButton}
+                    autoTrackingActive={goldbergActive}
+                    autoTrackingBusy={goldbergBusy}
+                    onAutoTracking={handleGoldbergAction}
+                  />
+                )}
+
+                {selectedGame.achievementFilePath && (
+                  <div
+                    title={selectedGame.achievementFilePath}
+                    className="mt-2.5 max-w-xl truncate font-mono text-[10px] text-slate-500/90 dark:text-slate-400/80"
+                  >
+                    Watching: {selectedGame.achievementFilePath}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -819,6 +832,8 @@ export const AchievementsView: React.FC = () => {
                   totalCount={totalCount}
                   filterMode={filterMode}
                   onFilterModeChange={setFilterMode}
+                  sortMode={sortMode}
+                  onSortModeChange={setSortMode}
                   query={query}
                   onQueryChange={setQuery}
                   gridFocused={focusZone === "grid"}

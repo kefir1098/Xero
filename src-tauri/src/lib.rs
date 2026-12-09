@@ -76,6 +76,13 @@ pub fn run() {
                 }
             });
 
+            // Pre-warm the achievement toast WebView2 overlay in the background.
+            let prewarm_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1200));
+                crate::watcher::prewarm_toast_window(&prewarm_handle);
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -110,6 +117,7 @@ pub fn run() {
             commands::get_watcher_status,
             commands::set_watcher_mode,
             commands::test_achievement_toast,
+            commands::get_pending_achievement_toast,
         ])
         .run(tauri::generate_context!())
         .expect("Error while running Aurora Desk Tauri application");
