@@ -15,12 +15,13 @@ use rusqlite::Connection;
 use tauri::AppHandle;
 
 use crate::achievements::{
-    build_http_agent, detect_local_emu_config, detect_local_steam_app_id,
-    discover_local_achievement_file, find_local_steam_cache_file, find_steam_root_from_path,
-    lookup_steam_appid_by_title, parse_achievement_file_for_import,
-    read_local_steam_unlocked_titles, LoadedAchievementsBundle, ParsedAchievement,
+    detect_local_emu_config, detect_local_steam_app_id, discover_local_achievement_file,
+    find_local_steam_cache_file, find_steam_root_from_path, lookup_steam_appid_by_title,
+    parse_achievement_file_for_import, read_local_steam_unlocked_titles, LoadedAchievementsBundle,
+    ParsedAchievement,
 };
 use crate::assets::strip_verbatim_prefix;
+use crate::cover_finder::build_http_agent;
 use crate::db;
 use crate::models::{
     AchievementUnlockNotice, GameAchievementsResponse, GameRecord, WatcherStatus,
@@ -390,6 +391,11 @@ impl XeroAchievementBridge {
         self.watcher.trigger_test_unlock(game_title.as_deref());
     }
 
+    fn with_db<T>(&self, f: impl FnOnce(&Connection) -> Result<T, String>) -> Result<T, String> {
+        let conn = self.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        f(&conn)
+    }
+
     fn is_generated_local_tracking_path(&self, path: &str) -> bool {
         is_under_local_achievements(&self.schema_cache_dir, path)
     }
@@ -399,22 +405,71 @@ impl XeroAchievementBridge {
         game_id: &str,
         bundle: &LoadedAchievementsBundle,
     ) -> Result<GameAchievementsResponse, String> {
-        let conn = self
-            .db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        let (game, achievements) = db::store_loaded_achievements(&conn, game_id, bundle)?;
-        drop(conn);
+        let (game, achievements) =
+            self.with_db(|conn| db::store_loaded_achievements(conn, game_id, bundle))?;
         self.register_game(&game);
         Ok(GameAchievementsResponse { game, achievements })
     }
 
-    /// Imports an achievement or emulator unlock-tracker file (`achievements.ini`,
-    /// Goldberg `achievements.json`, CSV/TXT, or custom JSON) and links it to the watcher.
-    ///
-    /// Preserves existing rich Steam metadata when attaching an unlock tracker (including
-    /// empty `[SteamAchievements]\nCount=0` or `{}` files), and enriches standalone tracker
-    /// imports with Steam schema metadata whenever an App ID can be resolved.
+    fn store_unsupported(
+        &self,
+        game_id: &str,
+        source: String,
+        steam_app_id: Option<String>,
+        file_path: String,
+    ) -> Result<GameAchievementsResponse, String> {
+        self.store_bundle_for_game(
+            game_id,
+            &LoadedAchievementsBundle {
+                status: "unsupported".to_string(),
+                source,
+                steam_app_id,
+                file_path,
+                achievements: Vec::new(),
+            },
+        )
+    }
+
+    fn resolve_and_store_tracker_with_schema(
+        &self,
+        game: &GameRecord,
+        appid: &str,
+        source: String,
+        file_path: String,
+        tracker_items: &[ParsedAchievement],
+        register_sources: bool,
+    ) -> Result<Option<GameAchievementsResponse>, String> {
+        let Ok(appid_num) = appid.trim().parse::<u32>() else {
+            return Ok(None);
+        };
+        let game_dir = Path::new(&game.executable_path).parent();
+        if register_sources {
+            self.register_discovered_sources(game, appid_num, game_dir);
+        }
+        let Ok(schema_items) =
+            self.watcher.resolve_steam_schema_with_game_dir(appid_num, game_dir, false)
+        else {
+            return Ok(None);
+        };
+        if schema_items.is_empty() {
+            return Ok(None);
+        }
+        let steam_root = find_steam_root_from_path(Path::new(&game.executable_path));
+        let locally_unlocked = read_local_steam_unlocked_titles(steam_root.as_deref(), appid);
+        let achievements = merge_unlocks_into_schema(schema_items, &locally_unlocked, tracker_items);
+        self.store_bundle_for_game(
+            &game.id,
+            &LoadedAchievementsBundle {
+                status: "loaded".to_string(),
+                source,
+                steam_app_id: Some(appid.to_string()),
+                file_path,
+                achievements,
+            },
+        )
+        .map(Some)
+    }
+
     pub fn import_achievements_from_file(
         &self,
         game_id: &str,
@@ -422,87 +477,51 @@ impl XeroAchievementBridge {
     ) -> Result<GameAchievementsResponse, String> {
         let parsed = parse_achievement_file_for_import(file_path)?;
 
-        let (target_game, existing_items) = {
-            let conn = self
-                .db
-                .lock()
-                .map_err(|_| "Database lock poisoned".to_string())?;
-            let game = db::get_game_by_id(&conn, game_id)?;
-            let existing = db::list_game_achievements(&conn, game_id)?;
-            (game, existing)
-        };
+        let (target_game, existing_items) = self.with_db(|conn| {
+            Ok((
+                db::get_game_by_id(conn, game_id)?,
+                db::list_game_achievements(conn, game_id)?,
+            ))
+        })?;
 
         if parsed.is_unlock_tracker && !existing_items.is_empty() {
-            let (updated_game, achievements) = {
-                let conn = self
-                    .db
-                    .lock()
-                    .map_err(|_| "Database lock poisoned".to_string())?;
+            let (updated_game, achievements) = self.with_db(|conn| {
                 if !parsed.achievements.is_empty() {
-                    let _ = db::sync_watched_unlocks(&conn, game_id, &parsed.achievements)?;
+                    let _ = db::sync_watched_unlocks(conn, game_id, &parsed.achievements)?;
                 }
-                let game = db::set_game_achievement_file_path(&conn, game_id, &parsed.clean_path)?;
-                let achievements = db::list_game_achievements(&conn, game_id)?;
-                (game, achievements)
-            };
+                let game = db::set_game_achievement_file_path(conn, game_id, &parsed.clean_path)?;
+                let achievements = db::list_game_achievements(conn, game_id)?;
+                Ok((game, achievements))
+            })?;
             self.register_game(&updated_game);
-            return Ok(GameAchievementsResponse {
-                game: updated_game,
-                achievements,
-            });
+            return Ok(GameAchievementsResponse { game: updated_game, achievements });
         }
 
+        let source = format!("Local File ({})", parsed.file_name);
         if parsed.is_unlock_tracker {
             let is_pc = target_game.emulator_id.is_none()
                 && (target_game.platform.trim().is_empty()
                     || target_game.platform.eq_ignore_ascii_case("pc"));
 
             let resolved_appid = crate::goldberg_setup::app_id_from_save_path(&parsed.clean_path)
+                .or_else(|| detect_local_steam_app_id(&target_game.executable_path).map(|(id, _)| id))
                 .or_else(|| {
-                    detect_local_steam_app_id(&target_game.executable_path).map(|(id, _)| id)
-                })
-                .or_else(|| {
-                    if is_pc {
-                        build_http_agent()
-                            .ok()
-                            .and_then(|agent| lookup_steam_appid_by_title(&agent, &target_game.title))
-                    } else {
-                        None
-                    }
+                    is_pc
+                        .then(|| build_http_agent().ok())
+                        .flatten()
+                        .and_then(|agent| lookup_steam_appid_by_title(&agent, &target_game.title))
                 });
 
             if let Some(ref appid) = resolved_appid {
-                if let Ok(appid_num) = appid.trim().parse::<u32>() {
-                    let game_dir = Path::new(&target_game.executable_path).parent();
-                    self.register_discovered_sources(&target_game, appid_num, game_dir);
-
-                    if let Ok(schema_items) = self
-                        .watcher
-                        .resolve_steam_schema_with_game_dir(appid_num, game_dir, false)
-                    {
-                        if !schema_items.is_empty() {
-                            let steam_root = find_steam_root_from_path(Path::new(
-                                &target_game.executable_path,
-                            ));
-                            let locally_unlocked =
-                                read_local_steam_unlocked_titles(steam_root.as_deref(), appid);
-                            let achievements = merge_unlocks_into_schema(
-                                schema_items,
-                                &locally_unlocked,
-                                &parsed.achievements,
-                            );
-                            return self.store_bundle_for_game(
-                                game_id,
-                                &LoadedAchievementsBundle {
-                                    status: "loaded".to_string(),
-                                    source: format!("Local File ({})", parsed.file_name),
-                                    steam_app_id: Some(appid.clone()),
-                                    file_path: parsed.clean_path.clone(),
-                                    achievements,
-                                },
-                            );
-                        }
-                    }
+                if let Some(resp) = self.resolve_and_store_tracker_with_schema(
+                    &target_game,
+                    appid,
+                    source.clone(),
+                    parsed.clean_path.clone(),
+                    &parsed.achievements,
+                    true,
+                )? {
+                    return Ok(resp);
                 }
             }
 
@@ -511,7 +530,7 @@ impl XeroAchievementBridge {
                     game_id,
                     &LoadedAchievementsBundle {
                         status: "loaded".to_string(),
-                        source: format!("Local File ({})", parsed.file_name),
+                        source,
                         steam_app_id: resolved_appid,
                         file_path: parsed.clean_path,
                         achievements: parsed.achievements,
@@ -519,25 +538,18 @@ impl XeroAchievementBridge {
                 );
             }
 
-            let updated_game = {
-                let conn = self
-                    .db
-                    .lock()
-                    .map_err(|_| "Database lock poisoned".to_string())?;
-                db::set_game_achievement_file_path(&conn, game_id, &parsed.clean_path)?
-            };
+            let updated_game = self.with_db(|conn| {
+                db::set_game_achievement_file_path(conn, game_id, &parsed.clean_path)
+            })?;
             self.register_game(&updated_game);
-            return Ok(GameAchievementsResponse {
-                game: updated_game,
-                achievements: Vec::new(),
-            });
+            return Ok(GameAchievementsResponse { game: updated_game, achievements: Vec::new() });
         }
 
         self.store_bundle_for_game(
             game_id,
             &LoadedAchievementsBundle {
                 status: "loaded".to_string(),
-                source: format!("Local File ({})", parsed.file_name),
+                source,
                 steam_app_id: None,
                 file_path: parsed.clean_path,
                 achievements: parsed.achievements,
@@ -545,27 +557,12 @@ impl XeroAchievementBridge {
         )
     }
 
-    /// Loads achievements for `game_id`:
-    /// 1. Adjacent/configured local achievement files (returning rich files directly, or
-    ///    preserving unlock-tracker files like `achievements.ini` / Goldberg saves to merge
-    ///    into the resolved Steam schema)
-    /// 2. Steam achievements resolved via `achievement-watcher::SchemaResolver`
-    ///    (local JSON cache -> optional Web API -> Steam Community HTML fallback)
-    ///
-    /// Preserves `"No Steam Achievements"` strictly for games where Steam actually
-    /// reports an empty list — HTTP/parse failures surface as errors instead.
     pub fn load_game_achievements(
         &self,
         game_id: &str,
         allow_title_lookup: bool,
     ) -> Result<GameAchievementsResponse, String> {
-        let target_game = {
-            let conn = self
-                .db
-                .lock()
-                .map_err(|_| "Database lock poisoned".to_string())?;
-            db::get_game_by_id(&conn, game_id)?
-        };
+        let target_game = self.with_db(|conn| db::get_game_by_id(conn, game_id))?;
 
         let game_dir = Path::new(&target_game.executable_path).parent();
         let detected_app_id = detect_local_steam_app_id(&target_game.executable_path)
@@ -575,15 +572,10 @@ impl XeroAchievementBridge {
         }
 
         let existing_trimmed = target_game.achievement_file_path.trim();
-        let existing_non_generated = if !existing_trimmed.is_empty()
-            && !self.is_generated_local_tracking_path(existing_trimmed)
-        {
-            Some(existing_trimmed.to_string())
-        } else {
-            None
-        };
+        let existing_non_generated = (!existing_trimmed.is_empty()
+            && !self.is_generated_local_tracking_path(existing_trimmed))
+        .then(|| existing_trimmed.to_string());
 
-        // 1. Existing or adjacent local achievement file
         let local_file = existing_non_generated
             .as_ref()
             .map(PathBuf::from)
@@ -613,115 +605,66 @@ impl XeroAchievementBridge {
             .clone()
             .or_else(|| linked_tracker.as_ref().map(|(p, _, _)| p.clone()));
 
-        // 2. Non-PC / Emulator ROMs without a rich local file
+        let fallback_tracker_or_unsupported =
+            |tracker: Option<(String, String, Vec<ParsedAchievement>)>, unsupported_source: String| {
+                if let Some((path, fname, items)) = tracker {
+                    if !items.is_empty() {
+                        return self.store_bundle_for_game(
+                            game_id,
+                            &LoadedAchievementsBundle {
+                                status: "loaded".to_string(),
+                                source: format!("Local File ({fname})"),
+                                steam_app_id: None,
+                                file_path: path,
+                                achievements: items,
+                            },
+                        );
+                    }
+                }
+                self.store_unsupported(
+                    game_id,
+                    unsupported_source,
+                    None,
+                    preserved_path.clone().unwrap_or_default(),
+                )
+            };
+
         if target_game.emulator_id.is_some()
             || (!target_game.platform.trim().is_empty()
                 && !target_game.platform.eq_ignore_ascii_case("pc"))
         {
-            if let Some((path, fname, items)) = linked_tracker {
-                if !items.is_empty() {
-                    return self.store_bundle_for_game(
-                        game_id,
-                        &LoadedAchievementsBundle {
-                            status: "loaded".to_string(),
-                            source: format!("Local File ({fname})"),
-                            steam_app_id: None,
-                            file_path: path,
-                            achievements: items,
-                        },
-                    );
-                }
-            }
-            return self.store_bundle_for_game(
-                game_id,
-                &LoadedAchievementsBundle {
-                    status: "unsupported".to_string(),
-                    source: format!("{} (Console / ROM)", target_game.platform),
-                    steam_app_id: None,
-                    file_path: preserved_path.unwrap_or_default(),
-                    achievements: Vec::new(),
-                },
+            return fallback_tracker_or_unsupported(
+                linked_tracker,
+                format!("{} (Console / ROM)", target_game.platform),
             );
         }
 
-        // 3. Determine Steam AppID locally, from linked save path, or via title lookup
-        let local_steam = detect_local_steam_app_id(&target_game.executable_path);
-        let save_path_app_id = preserved_path
-            .as_deref()
-            .and_then(crate::goldberg_setup::app_id_from_save_path);
-
-        let (appid, steam_root, source_label) = match local_steam {
-            Some((id, root)) => (id, root, "Steam (Installed)".to_string()),
-            None => match save_path_app_id {
-                Some(id) => (
-                    id,
-                    find_steam_root_from_path(Path::new(&target_game.executable_path)),
-                    "Steam Catalog".to_string(),
-                ),
-                None => {
-                    if !allow_title_lookup {
-                        if let Some((path, fname, items)) = linked_tracker {
-                            if !items.is_empty() {
-                                return self.store_bundle_for_game(
-                                    game_id,
-                                    &LoadedAchievementsBundle {
-                                        status: "loaded".to_string(),
-                                        source: format!("Local File ({fname})"),
-                                        steam_app_id: None,
-                                        file_path: path,
-                                        achievements: items,
-                                    },
-                                );
-                            }
-                        }
-                        return self.store_bundle_for_game(
-                            game_id,
-                            &LoadedAchievementsBundle {
-                                status: "unsupported".to_string(),
-                                source: "PC Disc / Standalone EXE".to_string(),
-                                steam_app_id: None,
-                                file_path: preserved_path.unwrap_or_default(),
-                                achievements: Vec::new(),
-                            },
+        let exe_steam_root = || find_steam_root_from_path(Path::new(&target_game.executable_path));
+        let (appid, steam_root, source_label) =
+            if let Some((id, root)) = detect_local_steam_app_id(&target_game.executable_path) {
+                (id, root, "Steam (Installed)".to_string())
+            } else if let Some(id) = preserved_path
+                .as_deref()
+                .and_then(crate::goldberg_setup::app_id_from_save_path)
+            {
+                (id, exe_steam_root(), "Steam Catalog".to_string())
+            } else if !allow_title_lookup {
+                return fallback_tracker_or_unsupported(
+                    linked_tracker,
+                    "PC Disc / Standalone EXE".to_string(),
+                );
+            } else {
+                let agent = build_http_agent()?;
+                match lookup_steam_appid_by_title(&agent, &target_game.title) {
+                    Some(id) => (id, exe_steam_root(), "Steam Catalog".to_string()),
+                    None => {
+                        return fallback_tracker_or_unsupported(
+                            linked_tracker,
+                            "PC Disc / Standalone EXE".to_string(),
                         );
                     }
-                    let agent = build_http_agent()?;
-                    match lookup_steam_appid_by_title(&agent, &target_game.title) {
-                        Some(id) => (
-                            id,
-                            find_steam_root_from_path(Path::new(&target_game.executable_path)),
-                            "Steam Catalog".to_string(),
-                        ),
-                        None => {
-                            if let Some((path, fname, items)) = linked_tracker {
-                                if !items.is_empty() {
-                                    return self.store_bundle_for_game(
-                                        game_id,
-                                        &LoadedAchievementsBundle {
-                                            status: "loaded".to_string(),
-                                            source: format!("Local File ({fname})"),
-                                            steam_app_id: None,
-                                            file_path: path,
-                                            achievements: items,
-                                        },
-                                    );
-                                }
-                            }
-                            return self.store_bundle_for_game(
-                                game_id,
-                                &LoadedAchievementsBundle {
-                                    status: "unsupported".to_string(),
-                                    source: "PC Disc / Standalone EXE".to_string(),
-                                    steam_app_id: None,
-                                    file_path: preserved_path.unwrap_or_default(),
-                                    achievements: Vec::new(),
-                                },
-                            );
-                        }
-                    }
                 }
-            },
-        };
+            };
 
         let appid_num = appid
             .trim()

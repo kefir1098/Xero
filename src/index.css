@@ -48,24 +48,12 @@
     user-select: text;
   }
 
-  /* Replace harsh native browser focus outlines with a soft coral ring. */
-  button:focus,
-  a:focus,
-  select:focus,
-  summary:focus,
-  [role="button"]:focus,
-  [role="slider"]:focus,
-  [tabindex]:focus {
+  /* Replace harsh native browser focus outlines with a soft accent ring. */
+  :is(button, a, select, summary, [role="button"], [role="slider"], [tabindex]):focus {
     outline: none;
   }
 
-  button:focus-visible,
-  a:focus-visible,
-  select:focus-visible,
-  summary:focus-visible,
-  [role="button"]:focus-visible,
-  [role="slider"]:focus-visible,
-  [tabindex]:focus-visible {
+  :is(button, a, select, summary, [role="button"], [role="slider"], [tabindex]):focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--xero-accent) 45%, transparent);
   }
@@ -143,20 +131,8 @@
 
 /* Punches a genuine transparent spindle hole through the center of the 3D optical disc */
 .xero-disc-mask {
-  mask-image: radial-gradient(
-    circle at center,
-    transparent 0%,
-    transparent 11%,
-    black 11.8%,
-    black 100%
-  );
-  -webkit-mask-image: radial-gradient(
-    circle at center,
-    transparent 0%,
-    transparent 11%,
-    black 11.8%,
-    black 100%
-  );
+  -webkit-mask-image: radial-gradient(circle at center, transparent 0%, transparent 11%, black 11.8%, black 100%);
+  mask-image: radial-gradient(circle at center, transparent 0%, transparent 11%, black 11.8%, black 100%);
 }
 
 /* Realistic CD / Blu-ray holographic light-diffraction conic sheen */
@@ -425,78 +401,53 @@
    ========================================================= */
 
 @keyframes xeroTabEnterFromRight {
-  from {
-    opacity: 0;
-    transform: translate3d(28px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(28px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes xeroTabEnterFromLeft {
-  from {
-    opacity: 0;
-    transform: translate3d(-28px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(-28px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes xeroStageEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes xeroHudSwap {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes xeroGridItemEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-.xero-tab-enter-right {
-  animation: xeroTabEnterFromRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.xero-tab-enter-right { animation: xeroTabEnterFromRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xero-tab-enter-left { animation: xeroTabEnterFromLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xero-stage-enter { animation: xeroStageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xero-hud-swap { animation: xeroHudSwap 190ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.xero-grid-item-enter { animation: xeroGridItemEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Experimental Aurora Coverflow animations & cover reflection mask */
+@keyframes auroraRibbonDriftA {
+  from { transform: translate3d(-2%, 1%, 0) scale(1); }
+  to { transform: translate3d(2.5%, -1.5%, 0) scale(1.04); }
 }
 
-.xero-tab-enter-left {
-  animation: xeroTabEnterFromLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes auroraRibbonDriftB {
+  from { transform: translate3d(2%, -1%, 0) scale(1.03); }
+  to { transform: translate3d(-2.5%, 1.5%, 0) scale(1); }
 }
 
-.xero-stage-enter {
-  animation: xeroStageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+.xero-aurora-wave-a { animation: auroraRibbonDriftA 18s ease-in-out infinite alternate; }
+.xero-aurora-wave-b { animation: auroraRibbonDriftB 24s ease-in-out infinite alternate; }
 
-.xero-hud-swap {
-  animation: xeroHudSwap 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.xero-grid-item-enter {
-  animation: xeroGridItemEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.xero-aurora-reflection {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.44) 0%, rgba(0, 0, 0, 0.14) 48%, transparent 86%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.44) 0%, rgba(0, 0, 0, 0.14) 48%, transparent 86%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -504,7 +455,9 @@
   .xero-tab-enter-left,
   .xero-stage-enter,
   .xero-hud-swap,
-  .xero-grid-item-enter {
+  .xero-grid-item-enter,
+  .xero-aurora-wave-a,
+  .xero-aurora-wave-b {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

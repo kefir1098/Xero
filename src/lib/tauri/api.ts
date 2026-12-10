@@ -25,229 +25,90 @@ import type {
 } from "@/types/models";
 import { assertTauri, isTauriRuntime } from "@/lib/tauri/runtime";
 
-/**
- * Typed one-to-one wrappers for every Rust `#[tauri::command]`.
- * Keeping the command names here makes the IPC surface easy to audit.
- */
+function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  assertTauri();
+  return invoke<T>(cmd, args);
+}
+
+/** Typed one-to-one wrappers for every Rust `#[tauri::command]`. */
 export const api = {
-  // ---- Library bootstrap & games -------------------------------------------------
-  getBootstrap: async (): Promise<DashboardBootstrap> => {
-    assertTauri();
-    return invoke<DashboardBootstrap>("get_dashboard_bootstrap");
-  },
+  getBootstrap: () => call<DashboardBootstrap>("get_dashboard_bootstrap"),
+  upsertGame: (payload: UpsertGamePayload) => call<GameRecord>("upsert_game", { payload }),
+  toggleFavorite: (gameId: string) => call<GameRecord>("toggle_favorite", { gameId }),
+  deleteGame: (gameId: string) => call<void>("delete_game", { gameId }),
 
-  upsertGame: async (payload: UpsertGamePayload): Promise<GameRecord> => {
-    assertTauri();
-    return invoke<GameRecord>("upsert_game", { payload });
-  },
-
-  toggleFavorite: async (gameId: string): Promise<GameRecord> => {
-    assertTauri();
-    return invoke<GameRecord>("toggle_favorite", { gameId });
-  },
-
-  deleteGame: async (gameId: string): Promise<void> => {
-    assertTauri();
-    return invoke<void>("delete_game", { gameId });
-  },
-
-  // ---- Artwork storage & lookup --------------------------------------------------
-  importArtwork: async (sourcePath: string, kind: "covers" | "banners"): Promise<string> => {
-    assertTauri();
-    return invoke<string>("import_artwork", { sourcePath, kind });
-  },
-
-  readArtworkDataUrl: async (filePath: string): Promise<string> => {
-    if (!filePath || !filePath.trim() || !isTauriRuntime()) return "";
-    return invoke<string>("read_artwork_data_url", { filePath: filePath.trim() });
-  },
-
-  inspectDroppedFile: async (filePath: string): Promise<DroppedFileInspection> => {
-    assertTauri();
-    return invoke<DroppedFileInspection>("inspect_dropped_file", { filePath });
-  },
-
-  findCoverForGame: async (
+  importArtwork: (sourcePath: string, kind: "covers" | "banners") =>
+    call<string>("import_artwork", { sourcePath, kind }),
+  readArtworkDataUrl: async (filePath: string) =>
+    filePath?.trim() && isTauriRuntime()
+      ? invoke<string>("read_artwork_data_url", { filePath: filePath.trim() })
+      : "",
+  inspectDroppedFile: (filePath: string) =>
+    call<DroppedFileInspection>("inspect_dropped_file", { filePath }),
+  findCoverForGame: (
     gameId: string,
     overwriteExisting = false,
     searchQuery?: string | null,
     updateTitle = false
-  ): Promise<CoverLookupResult> => {
-    assertTauri();
-    return invoke<CoverLookupResult>("find_cover_for_game", {
+  ) =>
+    call<CoverLookupResult>("find_cover_for_game", {
       gameId,
       overwriteExisting,
       searchQuery: searchQuery ?? null,
       updateTitle,
-    });
-  },
-
-  findArtworkByTitle: async (
-    title: string,
-    platform: string,
-    executablePath?: string | null
-  ): Promise<ArtworkPreviewResult> => {
-    assertTauri();
-    return invoke<ArtworkPreviewResult>("find_artwork_by_title", {
+    }),
+  findArtworkByTitle: (title: string, platform: string, executablePath?: string | null) =>
+    call<ArtworkPreviewResult>("find_artwork_by_title", {
       title,
       platform,
       executablePath: executablePath ?? null,
-    });
-  },
+    }),
 
-  // ---- Emulator profiles ---------------------------------------------------------
-  upsertEmulator: async (payload: UpsertEmulatorPayload): Promise<EmulatorProfile> => {
-    assertTauri();
-    return invoke<EmulatorProfile>("upsert_emulator", { payload });
-  },
+  upsertEmulator: (payload: UpsertEmulatorPayload) =>
+    call<EmulatorProfile>("upsert_emulator", { payload }),
+  deleteEmulator: (emulatorId: string) => call<void>("delete_emulator", { emulatorId }),
 
-  deleteEmulator: async (emulatorId: string): Promise<void> => {
-    assertTauri();
-    return invoke<void>("delete_emulator", { emulatorId });
-  },
+  createCategory: (name: string) => call<Category>("create_category", { name }),
+  deleteCategory: (categoryId: string) => call<void>("delete_category", { categoryId }),
+  setGameCategories: (gameId: string, categoryIds: string[]) =>
+    call<GameRecord>("set_game_categories", { gameId, categoryIds }),
 
-  // ---- Collections ---------------------------------------------------------------
-  createCategory: async (name: string): Promise<Category> => {
-    assertTauri();
-    return invoke<Category>("create_category", { name });
-  },
+  upsertScanFolder: (payload: UpsertScanFolderPayload) =>
+    call<ScanFolder>("upsert_scan_folder", { payload }),
+  deleteScanFolder: (folderId: string) => call<void>("delete_scan_folder", { folderId }),
+  scanLibraries: (folderId?: string | null) =>
+    call<ScanReport>("scan_libraries", { folderId: folderId ?? null }),
 
-  deleteCategory: async (categoryId: string): Promise<void> => {
-    assertTauri();
-    return invoke<void>("delete_category", { categoryId });
-  },
+  launchGame: (gameId: string, minimizeWindow: boolean) =>
+    call<GameRecord>("launch_game", { gameId, minimizeWindow }),
+  openContainingFolder: (filePath: string) => call<void>("open_containing_folder", { filePath }),
 
-  setGameCategories: async (gameId: string, categoryIds: string[]): Promise<GameRecord> => {
-    assertTauri();
-    return invoke<GameRecord>("set_game_categories", { gameId, categoryIds });
-  },
+  getGameAchievements: (gameId: string) => call<AchievementItem[]>("get_game_achievements", { gameId }),
+  loadGameAchievements: (gameId: string, allowTitleLookup: boolean) =>
+    call<GameAchievementsResponse>("load_game_achievements", { gameId, allowTitleLookup }),
+  toggleAchievement: (achievementId: string) =>
+    call<GameAchievementsResponse>("toggle_achievement", { achievementId }),
+  importAchievementsFromFile: (gameId: string, filePath: string) =>
+    call<GameAchievementsResponse>("import_achievements_from_file", { gameId, filePath }),
+  resetGameAchievementStatus: (gameId: string) =>
+    call<GameRecord>("reset_game_achievement_status", { gameId }),
 
-  // ---- Watched folders & scanning -------------------------------------------------
-  upsertScanFolder: async (payload: UpsertScanFolderPayload): Promise<ScanFolder> => {
-    assertTauri();
-    return invoke<ScanFolder>("upsert_scan_folder", { payload });
-  },
-
-  deleteScanFolder: async (folderId: string): Promise<void> => {
-    assertTauri();
-    return invoke<void>("delete_scan_folder", { folderId });
-  },
-
-  scanLibraries: async (folderId?: string | null): Promise<ScanReport> => {
-    assertTauri();
-    return invoke<ScanReport>("scan_libraries", { folderId: folderId ?? null });
-  },
-
-  // ---- Launching & shell integration ---------------------------------------------
-  launchGame: async (gameId: string, minimizeWindow: boolean): Promise<GameRecord> => {
-    assertTauri();
-    return invoke<GameRecord>("launch_game", { gameId, minimizeWindow });
-  },
-
-  openContainingFolder: async (filePath: string): Promise<void> => {
-    assertTauri();
-    return invoke<void>("open_containing_folder", { filePath });
-  },
-
-  // ---- Achievements ----------------------------------------------------------------
-  getGameAchievements: async (gameId: string): Promise<AchievementItem[]> => {
-    assertTauri();
-    return invoke<AchievementItem[]>("get_game_achievements", { gameId });
-  },
-
-  loadGameAchievements: async (
-    gameId: string,
-    allowTitleLookup: boolean
-  ): Promise<GameAchievementsResponse> => {
-    assertTauri();
-    return invoke<GameAchievementsResponse>("load_game_achievements", {
-      gameId,
-      allowTitleLookup,
-    });
-  },
-
-  toggleAchievement: async (achievementId: string): Promise<GameAchievementsResponse> => {
-    assertTauri();
-    return invoke<GameAchievementsResponse>("toggle_achievement", {
-      achievementId,
-    });
-  },
-
-  importAchievementsFromFile: async (
-    gameId: string,
-    filePath: string
-  ): Promise<GameAchievementsResponse> => {
-    assertTauri();
-    return invoke<GameAchievementsResponse>("import_achievements_from_file", {
-      gameId,
-      filePath,
-    });
-  },
-
-  resetGameAchievementStatus: async (gameId: string): Promise<GameRecord> => {
-    assertTauri();
-    return invoke<GameRecord>("reset_game_achievement_status", { gameId });
-  },
-
-  // ---- Opt-in Goldberg setup (Bring-Your-Own-DLLs) ---------------------------------
-  validateGoldbergSourceDir: async (dir: string): Promise<GoldbergSourceValidation> => {
-    assertTauri();
-    return invoke<GoldbergSourceValidation>("validate_goldberg_source_dir", {
-      dir,
-    });
-  },
-
-  inspectGameSteamApi: async (
-    gameId: string,
-    goldbergSourceDir?: string | null
-  ): Promise<SteamApiInspection> => {
-    assertTauri();
-    return invoke<SteamApiInspection>("inspect_game_steam_api", {
+  validateGoldbergSourceDir: (dir: string) =>
+    call<GoldbergSourceValidation>("validate_goldberg_source_dir", { dir }),
+  inspectGameSteamApi: (gameId: string, goldbergSourceDir?: string | null) =>
+    call<SteamApiInspection>("inspect_game_steam_api", {
       gameId,
       goldbergSourceDir: goldbergSourceDir ?? null,
-    });
-  },
+    }),
+  enableGoldbergSetup: (gameId: string, appId: string, goldbergSourceDir: string) =>
+    call<GoldbergSetupResponse>("enable_goldberg_setup", { gameId, appId, goldbergSourceDir }),
+  restoreOriginalSteamApi: (gameId: string) =>
+    call<GoldbergRestoreResponse>("restore_original_steam_api", { gameId }),
 
-  enableGoldbergSetup: async (
-    gameId: string,
-    appId: string,
-    goldbergSourceDir: string
-  ): Promise<GoldbergSetupResponse> => {
-    assertTauri();
-    return invoke<GoldbergSetupResponse>("enable_goldberg_setup", {
-      gameId,
-      appId,
-      goldbergSourceDir,
-    });
-  },
-
-  restoreOriginalSteamApi: async (gameId: string): Promise<GoldbergRestoreResponse> => {
-    assertTauri();
-    return invoke<GoldbergRestoreResponse>("restore_original_steam_api", {
-      gameId,
-    });
-  },
-
-  // ---- Achievement watcher ---------------------------------------------------------
-  getWatcherStatus: async (): Promise<WatcherStatus> => {
-    assertTauri();
-    return invoke<WatcherStatus>("get_watcher_status");
-  },
-
-  setWatcherMode: async (mode: WatcherMode): Promise<WatcherStatus> => {
-    assertTauri();
-    return invoke<WatcherStatus>("set_watcher_mode", { mode });
-  },
-
-  testAchievementToast: async (gameTitle?: string): Promise<void> => {
-    assertTauri();
-    return invoke<void>("test_achievement_toast", {
-      gameTitle: gameTitle ?? null,
-    });
-  },
-
-  getPendingAchievementToast: async (): Promise<AchievementUnlockNotice | null> => {
-    assertTauri();
-    return invoke<AchievementUnlockNotice | null>("get_pending_achievement_toast");
-  },
+  getWatcherStatus: () => call<WatcherStatus>("get_watcher_status"),
+  setWatcherMode: (mode: WatcherMode) => call<WatcherStatus>("set_watcher_mode", { mode }),
+  testAchievementToast: (gameTitle?: string) =>
+    call<void>("test_achievement_toast", { gameTitle: gameTitle ?? null }),
+  getPendingAchievementToast: () =>
+    call<AchievementUnlockNotice | null>("get_pending_achievement_toast"),
 };

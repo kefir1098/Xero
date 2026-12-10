@@ -44,31 +44,50 @@ function playXeroHardwareBootSound(): () => void {
     master.gain.setValueAtTime(0.82, now);
     master.connect(ctx.destination);
 
+    const scheduleOsc = (
+      type: OscillatorType,
+      freq0: number,
+      freq1: number | null,
+      start: number,
+      dur: number,
+      gain0: number,
+      gain1: number,
+      dest: AudioNode = master!,
+      detune = 0
+    ) => {
+      const osc = ctx!.createOscillator();
+      const g = ctx!.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq0, start);
+      if (freq1 !== null) osc.frequency.exponentialRampToValueAtTime(freq1, start + dur);
+      if (detune) osc.detune.setValueAtTime(detune, start);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.setValueAtTime(gain0, start);
+      g.gain.exponentialRampToValueAtTime(gain1, start + dur);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    };
+
     // 1. Subtle stereo air-draw sweeping into the 0.28s optical lock
-    const airDur = 0.29;
-    const sampleCount = Math.floor(ctx.sampleRate * airDur);
+    const sampleCount = Math.floor(ctx.sampleRate * 0.29);
     const noiseBuffer = ctx.createBuffer(2, sampleCount, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const data = noiseBuffer.getChannelData(ch);
-      for (let i = 0; i < sampleCount; i++) {
-        data[i] = Math.random() * 2 - 1;
-      }
+      for (let i = 0; i < sampleCount; i++) data[i] = Math.random() * 2 - 1;
     }
-
     const airSrc = ctx.createBufferSource();
     airSrc.buffer = noiseBuffer;
-
     const airFilter = ctx.createBiquadFilter();
     airFilter.type = "bandpass";
     airFilter.Q.setValueAtTime(2.6, now);
     airFilter.frequency.setValueAtTime(380, now + 0.02);
     airFilter.frequency.exponentialRampToValueAtTime(1950, lockTime);
-
     const airGain = ctx.createGain();
     airGain.gain.setValueAtTime(0.0001, now);
     airGain.gain.linearRampToValueAtTime(0.026, now + 0.22);
     airGain.gain.exponentialRampToValueAtTime(0.0001, lockTime + 0.03);
-
     airSrc.connect(airFilter);
     airFilter.connect(airGain);
     airGain.connect(master);
@@ -76,39 +95,14 @@ function playXeroHardwareBootSound(): () => void {
     airSrc.stop(lockTime + 0.04);
 
     // 2. Crisp tactile lock transient (sub-body thock + tiny matte click)
-    const bodyOsc = ctx.createOscillator();
-    const bodyGain = ctx.createGain();
-    bodyOsc.type = "sine";
-    bodyOsc.frequency.setValueAtTime(195, lockTime);
-    bodyOsc.frequency.exponentialRampToValueAtTime(64, lockTime + 0.034);
-    bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.setValueAtTime(0.095, lockTime);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, lockTime + 0.042);
-    bodyOsc.connect(bodyGain);
-    bodyGain.connect(master);
-    bodyOsc.start(lockTime);
-    bodyOsc.stop(lockTime + 0.05);
-
-    const clickOsc = ctx.createOscillator();
-    const clickGain = ctx.createGain();
-    clickOsc.type = "triangle";
-    clickOsc.frequency.setValueAtTime(1450, lockTime);
-    clickOsc.frequency.exponentialRampToValueAtTime(420, lockTime + 0.012);
-    clickGain.gain.setValueAtTime(0.0001, now);
-    clickGain.gain.setValueAtTime(0.028, lockTime);
-    clickGain.gain.exponentialRampToValueAtTime(0.0001, lockTime + 0.015);
-    clickOsc.connect(clickGain);
-    clickGain.connect(master);
-    clickOsc.start(lockTime);
-    clickOsc.stop(lockTime + 0.02);
+    scheduleOsc("sine", 195, 64, lockTime, 0.042, 0.095, 0.0001);
+    scheduleOsc("triangle", 1450, 420, lockTime, 0.015, 0.028, 0.0001);
 
     // 3. Stereo warm felt perfect fifth (F4 -> C5) with gentle upper shimmer
-    const notes = [
+    for (const note of [
       { freq: 349.23, start: lockTime + 0.008, peak: 0.088, dur: 0.52, pan: -0.14 },
       { freq: 523.25, start: lockTime + 0.088, peak: 0.082, dur: 0.66, pan: 0.14 },
-    ];
-
-    for (const note of notes) {
+    ]) {
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.setValueAtTime(1950, note.start);
@@ -119,49 +113,20 @@ function playXeroHardwareBootSound(): () => void {
       envGain.gain.setValueAtTime(0.0001, note.start);
       envGain.gain.linearRampToValueAtTime(note.peak, note.start + 0.014);
       envGain.gain.exponentialRampToValueAtTime(0.0001, note.start + note.dur);
-
-      // Pair slightly detuned oscillators L/R for hardware stereo width
-      const detunes = [-2.5, 2.5];
-      for (const cents of detunes) {
-        const osc = ctx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(note.freq, note.start);
-        osc.detune.setValueAtTime(cents, note.start);
-
-        const voiceGain = ctx.createGain();
-        voiceGain.gain.setValueAtTime(0.55, note.start);
-
-        if (typeof ctx.createStereoPanner === "function") {
-          const panner = ctx.createStereoPanner();
-          panner.pan.setValueAtTime(
-            Math.max(-1, Math.min(1, note.pan + (cents < 0 ? -0.18 : 0.18))),
-            note.start
-          );
-          osc.connect(voiceGain);
-          voiceGain.connect(panner);
-          panner.connect(filter);
-        } else {
-          osc.connect(voiceGain);
-          voiceGain.connect(filter);
-        }
-
-        osc.start(note.start);
-        osc.stop(note.start + note.dur + 0.04);
-      }
-
-      // Soft octave harmonic for glassy warmth
-      const harmonic = ctx.createOscillator();
-      const harmGain = ctx.createGain();
-      harmonic.type = "triangle";
-      harmonic.frequency.setValueAtTime(note.freq * 2, note.start);
-      harmGain.gain.setValueAtTime(0.11, note.start);
-      harmonic.connect(harmGain);
-      harmGain.connect(filter);
-      harmonic.start(note.start);
-      harmonic.stop(note.start + note.dur + 0.04);
-
       filter.connect(envGain);
       envGain.connect(master);
+
+      for (const cents of [-2.5, 2.5]) {
+        let dest: AudioNode = filter;
+        if (typeof ctx.createStereoPanner === "function") {
+          const panner = ctx.createStereoPanner();
+          panner.pan.setValueAtTime(Math.max(-1, Math.min(1, note.pan + (cents < 0 ? -0.18 : 0.18))), note.start);
+          panner.connect(filter);
+          dest = panner;
+        }
+        scheduleOsc("sine", note.freq, null, note.start, note.dur + 0.02, 0.55, 0.55, dest, cents);
+      }
+      scheduleOsc("triangle", note.freq * 2, null, note.start, note.dur + 0.02, 0.11, 0.11, filter);
     }
 
     autoCloseTimer = window.setTimeout(() => {

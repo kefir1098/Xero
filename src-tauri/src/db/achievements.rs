@@ -46,6 +46,37 @@ pub fn list_game_achievements(
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
+fn insert_achievement_row(
+    conn: &Connection,
+    or_ignore: bool,
+    game_id: &str,
+    ach: &ParsedAchievement,
+    unlocked: bool,
+    unlocked_at: Option<&str>,
+) -> Result<(), String> {
+    let verb = if or_ignore { "INSERT OR IGNORE" } else { "INSERT" };
+    let sql = format!(
+        "{verb} INTO game_achievements (id, game_id, api_name, title, description, icon_url, unlocked, unlocked_at, rarity_percent)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+    );
+    conn.execute(
+        &sql,
+        params![
+            Uuid::new_v4().to_string(),
+            game_id,
+            ach.api_name,
+            ach.title,
+            ach.description,
+            ach.icon_url,
+            if unlocked { 1 } else { 0 },
+            unlocked_at,
+            ach.rarity_percent
+        ],
+    )
+    .map_err(|e| format!("Failed to insert achievement '{}': {e}", ach.title))?;
+    Ok(())
+}
+
 /// Replaces a game's achievement rows from a freshly loaded bundle while preserving
 /// unlocks the user already earned manually.
 pub fn store_loaded_achievements(
@@ -53,50 +84,26 @@ pub fn store_loaded_achievements(
     game_id: &str,
     bundle: &LoadedAchievementsBundle,
 ) -> Result<(GameRecord, Vec<AchievementItem>), String> {
-    // Preserve any achievements the user previously marked unlocked
     let existing = list_game_achievements(conn, game_id)?;
-    let mut manually_unlocked: HashMap<String, Option<String>> = HashMap::new();
-    for item in existing {
-        if item.unlocked {
-            manually_unlocked.insert(item.title.to_lowercase(), item.unlocked_at);
-        }
-    }
+    let manually_unlocked: HashMap<String, Option<String>> = existing
+        .into_iter()
+        .filter(|i| i.unlocked)
+        .map(|i| (i.title.to_lowercase(), i.unlocked_at))
+        .collect();
 
-    conn.execute(
-        "DELETE FROM game_achievements WHERE game_id = ?1",
-        params![game_id],
-    )
-    .map_err(|e| format!("Failed to refresh game achievements: {e}"))?;
+    conn.execute("DELETE FROM game_achievements WHERE game_id = ?1", params![game_id])
+        .map_err(|e| format!("Failed to refresh game achievements: {e}"))?;
 
     let now = Utc::now().to_rfc3339();
     for ach in &bundle.achievements {
         let prev = manually_unlocked.get(&ach.title.to_lowercase());
         let is_unlocked = ach.unlocked || prev.is_some();
-        let unlocked_at = if is_unlocked {
+        let unlocked_at = is_unlocked.then(|| {
             prev.and_then(|v| v.clone())
                 .or_else(|| ach.unlocked_at.clone())
-                .or_else(|| Some(now.clone()))
-        } else {
-            None
-        };
-
-        conn.execute(
-            "INSERT INTO game_achievements (
-                id, game_id, api_name, title, description, icon_url, unlocked, unlocked_at, rarity_percent
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![
-                Uuid::new_v4().to_string(),
-                game_id,
-                ach.api_name,
-                ach.title,
-                ach.description,
-                ach.icon_url,
-                if is_unlocked { 1 } else { 0 },
-                unlocked_at,
-                ach.rarity_percent
-            ],
-        )
-        .map_err(|e| format!("Failed to insert achievement '{}': {e}", ach.title))?;
+                .unwrap_or_else(|| now.clone())
+        });
+        insert_achievement_row(conn, false, game_id, ach, is_unlocked, unlocked_at.as_deref())?;
     }
 
     let steam_app_id = bundle.steam_app_id.as_deref().unwrap_or("").trim();
@@ -249,36 +256,13 @@ pub fn sync_watched_unlocks(
     let mut newly_unlocked: Vec<(String, String, String)> = Vec::new();
 
     if existing.is_empty() && !parsed.is_empty() {
-        // First population from a watched file
         for ach in parsed {
-            let unlocked_at = if ach.unlocked {
-                ach.unlocked_at.clone().or_else(|| Some(now.clone()))
-            } else {
-                None
-            };
-            conn.execute(
-                "INSERT OR IGNORE INTO game_achievements (
-                    id, game_id, api_name, title, description, icon_url, unlocked, unlocked_at, rarity_percent
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![
-                    Uuid::new_v4().to_string(),
-                    game_id,
-                    ach.api_name,
-                    ach.title,
-                    ach.description,
-                    ach.icon_url,
-                    if ach.unlocked { 1 } else { 0 },
-                    unlocked_at,
-                    ach.rarity_percent
-                ],
-            )
-            .map_err(|e| e.to_string())?;
+            let unlocked_at = ach.unlocked.then(|| {
+                ach.unlocked_at.clone().unwrap_or_else(|| now.clone())
+            });
+            insert_achievement_row(conn, true, game_id, ach, ach.unlocked, unlocked_at.as_deref())?;
             if ach.unlocked {
-                newly_unlocked.push((
-                    ach.title.clone(),
-                    ach.description.clone(),
-                    ach.icon_url.clone(),
-                ));
+                newly_unlocked.push((ach.title.clone(), ach.description.clone(), ach.icon_url.clone()));
             }
         }
         conn.execute(

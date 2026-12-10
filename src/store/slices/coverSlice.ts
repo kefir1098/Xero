@@ -131,17 +131,12 @@ export const createCoverSlice: StoreSlice<CoverSlice> = (set, get) => ({
         );
 
         // Always sync returned game record (in case title was updated even if cover wasn't found)
-        set((state) => ({
-          games: state.games.map((g) => (g.id === res.game.id ? res.game : g)),
-        }));
+        get().syncGameRecord(res.game);
 
         if (res.found) {
           foundCount += 1;
           set((state) => ({
-            coverProgress: {
-              ...state.coverProgress,
-              foundCount,
-            },
+            coverProgress: { ...state.coverProgress, foundCount },
           }));
         }
       } catch {
@@ -150,29 +145,17 @@ export const createCoverSlice: StoreSlice<CoverSlice> = (set, get) => ({
     }
 
     set({
-      coverProgress: {
-        active: false,
-        current: 0,
-        total: 0,
-        currentTitle: "",
-        foundCount: 0,
-      },
+      coverProgress: { active: false, current: 0, total: 0, currentTitle: "", foundCount: 0 },
     });
 
-    if (gameIds.length === 1) {
-      get().showToast(
-        foundCount > 0
+    const msg =
+      gameIds.length === 1
+        ? foundCount > 0
           ? "Downloaded and saved game cover art"
-          : "No matching cover found online — you can drop a custom image anytime",
-        foundCount > 0 ? "success" : "info"
-      );
-    } else {
-      get().showToast(
-        foundCount > 0
+          : "No matching cover found online — you can drop a custom image anytime"
+        : foundCount > 0
           ? `Found covers for ${foundCount} of ${gameIds.length} games`
-          : `Could not find covers automatically (${gameIds.length} checked)`,
-        foundCount > 0 ? "success" : "info"
-      );
-    }
+          : `Could not find covers automatically (${gameIds.length} checked)`;
+    get().showToast(msg, foundCount > 0 ? "success" : "info");
   },
 });

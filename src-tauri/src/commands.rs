@@ -42,60 +42,61 @@ pub struct AppState {
     pub achievement_bridge: Arc<XeroAchievementBridge>,
 }
 
+impl AppState {
+    fn with_db<T>(&self, f: impl FnOnce(&Connection) -> Result<T, String>) -> Result<T, String> {
+        let conn = self
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        f(&conn)
+    }
+}
+
+async fn blocking<T: Send + 'static>(
+    label: &str,
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| format!("{label}: {e}"))?
+}
+
+fn to_clean_paths(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().map(|p| strip_verbatim_prefix(p)).collect()
+}
+
 // ---------------------------------------------------------------------------
 // Library & bootstrap
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
 pub fn get_dashboard_bootstrap(state: State<'_, AppState>) -> Result<DashboardBootstrap, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    let active_game_id = state
-        .active_game_id
-        .lock()
-        .ok()
-        .and_then(|guard| guard.clone());
-
-    Ok(DashboardBootstrap {
-        games: db::list_games(&conn)?,
-        emulators: db::list_emulators(&conn)?,
-        categories: db::list_categories(&conn)?,
-        scan_folders: db::list_scan_folders(&conn)?,
-        active_game_id,
-        app_data_dir: strip_verbatim_prefix(&state.app_data_dir),
+    state.with_db(|conn| {
+        let active_game_id = state.active_game_id.lock().ok().and_then(|g| g.clone());
+        Ok(DashboardBootstrap {
+            games: db::list_games(conn)?,
+            emulators: db::list_emulators(conn)?,
+            categories: db::list_categories(conn)?,
+            scan_folders: db::list_scan_folders(conn)?,
+            active_game_id,
+            app_data_dir: strip_verbatim_prefix(&state.app_data_dir),
+        })
     })
 }
 
 #[tauri::command]
-pub fn upsert_game(
-    state: State<'_, AppState>,
-    payload: UpsertGamePayload,
-) -> Result<GameRecord, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::upsert_game(&conn, &state.app_data_dir, payload)
+pub fn upsert_game(state: State<'_, AppState>, payload: UpsertGamePayload) -> Result<GameRecord, String> {
+    state.with_db(|conn| db::upsert_game(conn, &state.app_data_dir, payload))
 }
 
 #[tauri::command]
 pub fn toggle_favorite(state: State<'_, AppState>, game_id: String) -> Result<GameRecord, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::toggle_favorite(&conn, &game_id)
+    state.with_db(|conn| db::toggle_favorite(conn, &game_id))
 }
 
 #[tauri::command]
 pub fn delete_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::delete_game(&conn, &game_id)
+    state.with_db(|conn| db::delete_game(conn, &game_id))
 }
 
 // ---------------------------------------------------------------------------
@@ -103,25 +104,14 @@ pub fn delete_game(state: State<'_, AppState>, game_id: String) -> Result<(), St
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-pub fn import_artwork(
-    state: State<'_, AppState>,
-    source_path: String,
-    kind: String,
-) -> Result<String, String> {
+pub fn import_artwork(state: State<'_, AppState>, source_path: String, kind: String) -> Result<String, String> {
     import_artwork_file(&state.app_data_dir, &source_path, &kind)
 }
 
 #[tauri::command]
-pub async fn read_artwork_data_url(
-    state: State<'_, AppState>,
-    file_path: String,
-) -> Result<String, String> {
-    let app_data_dir = state.app_data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        read_managed_artwork_data_url(&app_data_dir, &file_path)
-    })
-    .await
-    .map_err(|e| format!("Artwork read task failed: {e}"))?
+pub async fn read_artwork_data_url(state: State<'_, AppState>, file_path: String) -> Result<String, String> {
+    let dir = state.app_data_dir.clone();
+    blocking("Artwork read task failed", move || read_managed_artwork_data_url(&dir, &file_path)).await
 }
 
 // ---------------------------------------------------------------------------
@@ -129,15 +119,8 @@ pub async fn read_artwork_data_url(
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-pub fn inspect_dropped_file(
-    state: State<'_, AppState>,
-    file_path: String,
-) -> Result<DroppedFileInspection, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    inspect_file_impl(&conn, &file_path)
+pub fn inspect_dropped_file(state: State<'_, AppState>, file_path: String) -> Result<DroppedFileInspection, String> {
+    state.with_db(|conn| inspect_file_impl(conn, &file_path))
 }
 
 // ---------------------------------------------------------------------------
@@ -145,77 +128,41 @@ pub fn inspect_dropped_file(
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-pub fn upsert_emulator(
-    state: State<'_, AppState>,
-    payload: UpsertEmulatorPayload,
-) -> Result<EmulatorProfile, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::upsert_emulator(&conn, payload)
+pub fn upsert_emulator(state: State<'_, AppState>, payload: UpsertEmulatorPayload) -> Result<EmulatorProfile, String> {
+    state.with_db(|conn| db::upsert_emulator(conn, payload))
 }
 
 #[tauri::command]
 pub fn delete_emulator(state: State<'_, AppState>, emulator_id: String) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::delete_emulator(&conn, &emulator_id)
+    state.with_db(|conn| db::delete_emulator(conn, &emulator_id))
 }
 
 #[tauri::command]
 pub fn create_category(state: State<'_, AppState>, name: String) -> Result<Category, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::create_category(&conn, &name)
+    state.with_db(|conn| db::create_category(conn, &name))
 }
 
 #[tauri::command]
 pub fn delete_category(state: State<'_, AppState>, category_id: String) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::delete_category(&conn, &category_id)
+    state.with_db(|conn| db::delete_category(conn, &category_id))
 }
 
 #[tauri::command]
-pub fn set_game_categories(
-    state: State<'_, AppState>,
-    game_id: String,
-    category_ids: Vec<String>,
-) -> Result<GameRecord, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::set_game_categories(&conn, &game_id, &category_ids)?;
-    db::get_game_by_id(&conn, &game_id)
+pub fn set_game_categories(state: State<'_, AppState>, game_id: String, category_ids: Vec<String>) -> Result<GameRecord, String> {
+    state.with_db(|conn| {
+        db::set_game_categories(conn, &game_id, &category_ids)?;
+        db::get_game_by_id(conn, &game_id)
+    })
 }
 
 #[tauri::command]
-pub fn upsert_scan_folder(
-    state: State<'_, AppState>,
-    payload: UpsertScanFolderPayload,
-) -> Result<ScanFolder, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::upsert_scan_folder(&conn, payload)
+pub fn upsert_scan_folder(state: State<'_, AppState>, payload: UpsertScanFolderPayload) -> Result<ScanFolder, String> {
+    state.with_db(|conn| db::upsert_scan_folder(conn, payload))
 }
 
 #[tauri::command]
 pub fn delete_scan_folder(state: State<'_, AppState>, folder_id: String) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::delete_scan_folder(&conn, &folder_id)
+    state.with_db(|conn| db::delete_scan_folder(conn, &folder_id))
 }
 
 // ---------------------------------------------------------------------------
@@ -223,15 +170,8 @@ pub fn delete_scan_folder(state: State<'_, AppState>, folder_id: String) -> Resu
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-pub fn scan_libraries(
-    state: State<'_, AppState>,
-    folder_id: Option<String>,
-) -> Result<ScanReport, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    scan_registered_folders(&conn, folder_id.as_deref())
+pub fn scan_libraries(state: State<'_, AppState>, folder_id: Option<String>) -> Result<ScanReport, String> {
+    state.with_db(|conn| scan_registered_folders(conn, folder_id.as_deref()))
 }
 
 // ---------------------------------------------------------------------------
@@ -275,26 +215,24 @@ pub async fn find_cover_for_game(
     let db = Arc::clone(&state.db);
     let app_data_dir = state.app_data_dir.clone();
 
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut existing_game = {
-            let conn = db
-                .lock()
-                .map_err(|_| "Database lock poisoned".to_string())?;
-            if let Some(ref custom_q) = search_query {
-                if update_title.unwrap_or(false) && !custom_q.trim().is_empty() {
-                    let _ = db::update_game_title(&conn, &game_id, custom_q.trim());
+    blocking("Cover lookup task failed", move || {
+        let mut game = {
+            let conn = db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+            if let Some(q) = search_query.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                if update_title.unwrap_or(false) {
+                    let _ = db::update_game_title(&conn, &game_id, q);
                 }
             }
             db::get_game_by_id(&conn, &game_id)?
         };
 
-        if !overwrite_existing && !existing_game.cover_path.trim().is_empty() {
+        if !overwrite_existing && !game.cover_path.trim().is_empty() {
             return Ok(CoverLookupResult {
                 found: false,
                 source: "Already Set".to_string(),
-                cover_path: existing_game.cover_path.clone(),
-                banner_path: existing_game.banner_path.clone(),
-                game: existing_game,
+                cover_path: game.cover_path.clone(),
+                banner_path: game.banner_path.clone(),
+                game,
             });
         }
 
@@ -302,49 +240,38 @@ pub async fn find_cover_for_game(
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .unwrap_or(&existing_game.title)
+            .unwrap_or(&game.title)
             .to_string();
+        let need_banner = game.banner_path.trim().is_empty() || overwrite_existing;
 
-        let need_banner = existing_game.banner_path.trim().is_empty() || overwrite_existing;
-        let discovered = find_and_store_game_artwork(
+        if let Some(art) = find_and_store_game_artwork(
             &app_data_dir,
             &effective_title,
-            &existing_game.platform,
-            &existing_game.executable_path,
+            &game.platform,
+            &game.executable_path,
             need_banner,
-        )?;
-
-        match discovered {
-            Some(art) => {
-                let conn = db
-                    .lock()
-                    .map_err(|_| "Database lock poisoned".to_string())?;
-                let banner_opt = if art.banner_path.is_empty() {
-                    None
-                } else {
-                    Some(art.banner_path.as_str())
-                };
-                existing_game =
-                    db::update_game_artwork(&conn, &game_id, &art.cover_path, banner_opt)?;
-                Ok(CoverLookupResult {
-                    found: true,
-                    source: art.source,
-                    cover_path: existing_game.cover_path.clone(),
-                    banner_path: existing_game.banner_path.clone(),
-                    game: existing_game,
-                })
-            }
-            None => Ok(CoverLookupResult {
-                found: false,
-                source: String::new(),
-                cover_path: existing_game.cover_path.clone(),
-                banner_path: existing_game.banner_path.clone(),
-                game: existing_game,
-            }),
+        )? {
+            let conn = db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+            let banner_opt = (!art.banner_path.is_empty()).then_some(art.banner_path.as_str());
+            game = db::update_game_artwork(&conn, &game_id, &art.cover_path, banner_opt)?;
+            return Ok(CoverLookupResult {
+                found: true,
+                source: art.source,
+                cover_path: game.cover_path.clone(),
+                banner_path: game.banner_path.clone(),
+                game,
+            });
         }
+
+        Ok(CoverLookupResult {
+            found: false,
+            source: String::new(),
+            cover_path: game.cover_path.clone(),
+            banner_path: game.banner_path.clone(),
+            game,
+        })
     })
     .await
-    .map_err(|e| format!("Cover lookup task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -354,29 +281,24 @@ pub async fn find_artwork_by_title(
     platform: String,
     executable_path: Option<String>,
 ) -> Result<ArtworkPreviewResult, String> {
-    let app_data_dir = state.app_data_dir.clone();
-    let exe_path = executable_path.unwrap_or_default();
-
-    tauri::async_runtime::spawn_blocking(move || {
-        let discovered =
-            find_and_store_game_artwork(&app_data_dir, &title, &platform, &exe_path, true)?;
-        match discovered {
-            Some(art) => Ok(ArtworkPreviewResult {
+    let dir = state.app_data_dir.clone();
+    let exe = executable_path.unwrap_or_default();
+    blocking("Artwork preview lookup failed", move || {
+        Ok(find_and_store_game_artwork(&dir, &title, &platform, &exe, true)?
+            .map(|art| ArtworkPreviewResult {
                 found: true,
                 source: art.source,
                 cover_path: art.cover_path,
                 banner_path: art.banner_path,
-            }),
-            None => Ok(ArtworkPreviewResult {
+            })
+            .unwrap_or(ArtworkPreviewResult {
                 found: false,
                 source: String::new(),
                 cover_path: String::new(),
                 banner_path: String::new(),
-            }),
-        }
+            }))
     })
     .await
-    .map_err(|e| format!("Artwork preview lookup failed: {e}"))?
 }
 
 // ---------------------------------------------------------------------------
@@ -384,15 +306,8 @@ pub async fn find_artwork_by_title(
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-pub fn get_game_achievements(
-    state: State<'_, AppState>,
-    game_id: String,
-) -> Result<Vec<AchievementItem>, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::list_game_achievements(&conn, &game_id)
+pub fn get_game_achievements(state: State<'_, AppState>, game_id: String) -> Result<Vec<AchievementItem>, String> {
+    state.with_db(|conn| db::list_game_achievements(conn, &game_id))
 }
 
 #[tauri::command]
@@ -402,12 +317,10 @@ pub async fn load_game_achievements(
     allow_title_lookup: bool,
 ) -> Result<GameAchievementsResponse, String> {
     let bridge = Arc::clone(&state.achievement_bridge);
-
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking("Load achievements task failed", move || {
         bridge.load_game_achievements(&game_id, allow_title_lookup)
     })
     .await
-    .map_err(|e| format!("Load achievements task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -417,23 +330,15 @@ pub async fn import_achievements_from_file(
     file_path: String,
 ) -> Result<GameAchievementsResponse, String> {
     let bridge = Arc::clone(&state.achievement_bridge);
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking("Import achievements from file failed", move || {
         bridge.import_achievements_from_file(&game_id, &file_path)
     })
     .await
-    .map_err(|e| format!("Import achievements from file failed: {e}"))?
 }
 
 #[tauri::command]
-pub fn reset_game_achievement_status(
-    state: State<'_, AppState>,
-    game_id: String,
-) -> Result<GameRecord, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    db::reset_achievement_status(&conn, &game_id)
+pub fn reset_game_achievement_status(state: State<'_, AppState>, game_id: String) -> Result<GameRecord, String> {
+    state.with_db(|conn| db::reset_achievement_status(conn, &game_id))
 }
 
 // ---------------------------------------------------------------------------
@@ -479,14 +384,7 @@ pub fn inspect_game_steam_api(
     game_id: String,
     goldberg_source_dir: Option<String>,
 ) -> Result<SteamApiInspection, String> {
-    let game = {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        db::get_game_by_id(&conn, &game_id)?
-    };
-
+    let game = state.with_db(|conn| db::get_game_by_id(conn, &game_id))?;
     let game_dir = resolve_game_dir(&game)?;
     let source_dir = goldberg_source_dir
         .as_deref()
@@ -494,8 +392,7 @@ pub fn inspect_game_steam_api(
         .filter(|value| !value.is_empty())
         .map(PathBuf::from);
 
-    let mut inspection =
-        goldberg_setup::inspect_game_steam_api(&game_dir, source_dir.as_deref())?;
+    let mut inspection = goldberg_setup::inspect_game_steam_api(&game_dir, source_dir.as_deref())?;
     if inspection.app_id.is_empty() {
         inspection.app_id = inspected_app_id(&game);
     }
@@ -509,21 +406,13 @@ pub fn enable_goldberg_setup(
     app_id: String,
     goldberg_source_dir: String,
 ) -> Result<GoldbergSetupResponse, String> {
-    let game = {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        db::get_game_by_id(&conn, &game_id)?
-    };
-
+    let game = state.with_db(|conn| db::get_game_by_id(conn, &game_id))?;
     let source = goldberg_source_dir.trim();
     if source.is_empty() {
         return Err("Select a local Goldberg or CODEX folder in Settings first.".to_string());
     }
 
-    let game_dir = resolve_game_dir(&game)?;
-    let outcome = goldberg_setup::enable_goldberg_setup(&game_dir, &app_id, Path::new(source))?;
+    let outcome = goldberg_setup::enable_goldberg_setup(&resolve_game_dir(&game)?, &app_id, Path::new(source))?;
     let app_id_num = outcome
         .app_id
         .parse::<u32>()
@@ -533,11 +422,7 @@ pub fn enable_goldberg_setup(
         game
     } else {
         let path = strip_verbatim_prefix(&outcome.achievement_path);
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        db::set_game_achievement_file_path(&conn, &game_id, &path)?
+        state.with_db(|conn| db::set_game_achievement_file_path(conn, &game_id, &path))?
     };
 
     state
@@ -548,21 +433,9 @@ pub fn enable_goldberg_setup(
         game: updated,
         app_id: outcome.app_id,
         achievement_file_path: strip_verbatim_prefix(&outcome.achievement_path),
-        backup_paths: outcome
-            .backup_paths
-            .iter()
-            .map(|path| strip_verbatim_prefix(path))
-            .collect(),
-        copied_paths: outcome
-            .copied_paths
-            .iter()
-            .map(|path| strip_verbatim_prefix(path))
-            .collect(),
-        watch_paths: outcome
-            .watch_paths
-            .iter()
-            .map(|path| strip_verbatim_prefix(path))
-            .collect(),
+        backup_paths: to_clean_paths(&outcome.backup_paths),
+        copied_paths: to_clean_paths(&outcome.copied_paths),
+        watch_paths: to_clean_paths(&outcome.watch_paths),
     })
 }
 
@@ -571,16 +444,8 @@ pub fn restore_original_steam_api(
     state: State<'_, AppState>,
     game_id: String,
 ) -> Result<GoldbergRestoreResponse, String> {
-    let game = {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        db::get_game_by_id(&conn, &game_id)?
-    };
-
-    let game_dir = resolve_game_dir(&game)?;
-    let outcome = goldberg_setup::restore_original_steam_api(&game_dir)?;
+    let game = state.with_db(|conn| db::get_game_by_id(conn, &game_id))?;
+    let outcome = goldberg_setup::restore_original_steam_api(&resolve_game_dir(&game)?)?;
 
     let old_app_id = goldberg_setup::app_id_from_save_path(&game.achievement_file_path)
         .or_else(|| {
@@ -590,11 +455,7 @@ pub fn restore_original_steam_api(
         .and_then(|id| id.parse::<u32>().ok());
 
     let updated = if goldberg_setup::is_managed_emu_save_path(&game.achievement_file_path) {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| "Database lock poisoned".to_string())?;
-        db::set_game_achievement_file_path(&conn, &game_id, "")?
+        state.with_db(|conn| db::set_game_achievement_file_path(conn, &game_id, ""))?
     } else {
         game
     };
@@ -605,11 +466,7 @@ pub fn restore_original_steam_api(
 
     Ok(GoldbergRestoreResponse {
         game: updated,
-        restored_paths: outcome
-            .restored_paths
-            .iter()
-            .map(|path| strip_verbatim_prefix(path))
-            .collect(),
+        restored_paths: to_clean_paths(&outcome.restored_paths),
         removed_app_id_file: outcome.removed_app_id_file,
     })
 }
@@ -639,15 +496,10 @@ pub fn get_pending_achievement_toast() -> Option<AchievementUnlockNotice> {
 }
 
 #[tauri::command]
-pub fn toggle_achievement(
-    state: State<'_, AppState>,
-    achievement_id: String,
-) -> Result<GameAchievementsResponse, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "Database lock poisoned".to_string())?;
-    let (game, achievements) = db::toggle_achievement(&conn, &achievement_id)?;
-    Ok(GameAchievementsResponse { game, achievements })
+pub fn toggle_achievement(state: State<'_, AppState>, achievement_id: String) -> Result<GameAchievementsResponse, String> {
+    state.with_db(|conn| {
+        let (game, achievements) = db::toggle_achievement(conn, &achievement_id)?;
+        Ok(GameAchievementsResponse { game, achievements })
+    })
 }
 

@@ -57,15 +57,13 @@ export const AchievementsView: React.FC = () => {
   const [steamApiInspection, setSteamApiInspection] =
     useState<SteamApiInspection | null>(null);
   const [inspectionNonce, setInspectionNonce] = useState(0);
-  const [goldbergDialogOpen, setGoldbergDialogOpen] = useState(false);
-  const [goldbergGameId, setGoldbergGameId] = useState<string | null>(null);
-  const [goldbergInspection, setGoldbergInspection] =
-    useState<SteamApiInspection | null>(null);
-  const [goldbergBusy, setGoldbergBusy] = useState(false);
-  const [syncAllProgress, setSyncAllProgress] = useState<{
-    current: number;
-    total: number;
-  } | null>(null);
+  const [goldberg, setGoldberg] = useState<{
+    open: boolean;
+    gameId: string | null;
+    inspection: SteamApiInspection | null;
+    busy: boolean;
+  }>({ open: false, gameId: null, inspection: null, busy: false });
+  const [syncAllProgress, setSyncAllProgress] = useState<{ current: number; total: number } | null>(null);
 
   const gridColsRef = useRef(3);
   const handleColumnsChange = useCallback((cols: number) => {
@@ -304,40 +302,33 @@ export const AchievementsView: React.FC = () => {
 
   // ---- Opt-in Goldberg setup ----------------------------------------------------
   const goldbergActive = steamApiInspection?.isActive ?? false;
-  const showGoldbergButton =
-    (steamApiInspection?.dlls.length ?? 0) > 0 || goldbergActive;
-  const goldbergTargetGame =
-    games.find((game) => game.id === goldbergGameId) ?? selectedGame;
+  const showGoldbergButton = (steamApiInspection?.dlls.length ?? 0) > 0 || goldbergActive;
+  const goldbergTargetGame = games.find((game) => game.id === goldberg.gameId) ?? selectedGame;
 
   const handleRestoreOneClick = async (gameId: string) => {
-    if (goldbergBusy) return;
-    setGoldbergBusy(true);
+    if (goldberg.busy) return;
+    setGoldberg((g) => ({ ...g, busy: true }));
     try {
       const res = await api.restoreOriginalSteamApi(gameId);
       syncGameRecord(res.game);
       showToast("Original DLL restored.", "success");
-      setInspectionNonce((value) => value + 1);
+      setInspectionNonce((v) => v + 1);
     } catch (err) {
       showToast(String(err), "error");
     } finally {
-      setGoldbergBusy(false);
+      setGoldberg((g) => ({ ...g, busy: false }));
     }
   };
 
   const handleGoldbergAction = () => {
-    if (!selectedGame || !steamApiInspection || goldbergBusy) return;
-
-    // 1-click restore when Goldberg backup is currently active
+    if (!selectedGame || !steamApiInspection || goldberg.busy) return;
     if (steamApiInspection.isActive) {
       void handleRestoreOneClick(selectedGame.id);
       return;
     }
-
-    // Require a valid local Goldberg folder in Settings before opening the dialog
     const hasValidGoldbergDir =
       Boolean(goldbergSourceDir.trim()) &&
       (steamApiInspection.sourceApi32 || steamApiInspection.sourceApi64);
-
     if (!hasValidGoldbergDir) {
       showToast(
         "Please select a valid local Goldberg or CODEX folder (containing steam_api.dll / steam_api64.dll) in Settings first.",
@@ -346,34 +337,29 @@ export const AchievementsView: React.FC = () => {
       openSettingsModal("preferences");
       return;
     }
-
-    setGoldbergGameId(selectedGame.id);
-    setGoldbergInspection(steamApiInspection);
-    setGoldbergDialogOpen(true);
+    setGoldberg({
+      open: true,
+      gameId: selectedGame.id,
+      inspection: steamApiInspection,
+      busy: false,
+    });
   };
 
   const handleGoldbergConfirm = async (appId: string) => {
-    if (!goldbergGameId || !goldbergDialogOpen) return;
-    setGoldbergBusy(true);
+    if (!goldberg.gameId || !goldberg.open) return;
+    setGoldberg((g) => ({ ...g, busy: true }));
     try {
-      const res = await api.enableGoldbergSetup(
-        goldbergGameId,
-        appId,
-        goldbergSourceDir
-      );
+      const res = await api.enableGoldbergSetup(goldberg.gameId, appId, goldbergSourceDir);
       syncGameRecord(res.game);
       showToast(
         `Auto-tracking enabled (App ID ${res.appId}). Watching: ${res.achievementFilePath}`,
         "success"
       );
-      setGoldbergDialogOpen(false);
-      setGoldbergGameId(null);
-      setGoldbergInspection(null);
-      setInspectionNonce((value) => value + 1);
+      setGoldberg({ open: false, gameId: null, inspection: null, busy: false });
+      setInspectionNonce((v) => v + 1);
     } catch (err) {
       showToast(String(err), "error");
-    } finally {
-      setGoldbergBusy(false);
+      setGoldberg((g) => ({ ...g, busy: false }));
     }
   };
 
@@ -474,13 +460,14 @@ export const AchievementsView: React.FC = () => {
   }, [hasLoaded, filteredAchievements.length]);
 
   // Snapshot latest navigation state for unified keyboard + gamepad zone listeners.
+  const blocked = Boolean(settingsOpen || editorOpen || goldberg.open || activeGameId);
   const navRef = useRef({
     games,
     selectedId: selectedGame?.id ?? null,
     filtered: filteredAchievements,
     focusZone,
     tileIndex: clampedTileIndex,
-    blocked: Boolean(settingsOpen || editorOpen || goldbergDialogOpen || activeGameId),
+    blocked,
     toggleItem: handleToggleItem,
   });
   navRef.current = {
@@ -489,7 +476,7 @@ export const AchievementsView: React.FC = () => {
     filtered: filteredAchievements,
     focusZone,
     tileIndex: clampedTileIndex,
-    blocked: Boolean(settingsOpen || editorOpen || goldbergDialogOpen || activeGameId),
+    blocked,
     toggleItem: handleToggleItem,
   };
 
@@ -788,7 +775,7 @@ export const AchievementsView: React.FC = () => {
                     {showGoldbergButton && (
                       <AutoTrackingButton
                         active={goldbergActive}
-                        busy={goldbergBusy}
+                        busy={goldberg.busy}
                         disabled={fetchingRemote || syncingAll}
                         onClick={handleGoldbergAction}
                       />
@@ -806,7 +793,7 @@ export const AchievementsView: React.FC = () => {
                     onImportFromFile={handleImportFromFile}
                     showAutoTracking={showGoldbergButton}
                     autoTrackingActive={goldbergActive}
-                    autoTrackingBusy={goldbergBusy}
+                    autoTrackingBusy={goldberg.busy}
                     onAutoTracking={handleGoldbergAction}
                   />
                 )}
@@ -851,23 +838,21 @@ export const AchievementsView: React.FC = () => {
         )}
       </div>
 
-      {goldbergDialogOpen && goldbergInspection && goldbergTargetGame && (
+      {goldberg.open && goldberg.inspection && goldbergTargetGame && (
         <GoldbergSetupDialog
           open
           game={goldbergTargetGame}
-          inspection={goldbergInspection}
+          inspection={goldberg.inspection}
           sourceDir={goldbergSourceDir}
-          busy={goldbergBusy}
+          busy={goldberg.busy}
           onOpenSettings={() => {
-            if (goldbergBusy) return;
-            setGoldbergDialogOpen(false);
+            if (goldberg.busy) return;
+            setGoldberg((g) => ({ ...g, open: false }));
             openSettingsModal("preferences");
           }}
           onCancel={() => {
-            if (goldbergBusy) return;
-            setGoldbergDialogOpen(false);
-            setGoldbergGameId(null);
-            setGoldbergInspection(null);
+            if (goldberg.busy) return;
+            setGoldberg({ open: false, gameId: null, inspection: null, busy: false });
           }}
           onConfirm={(appId) => void handleGoldbergConfirm(appId)}
         />

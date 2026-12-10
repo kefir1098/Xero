@@ -13,13 +13,8 @@ import {
 } from "@/components/ui";
 import { pickFolder } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
+import { FieldGroup, SETTINGS_SELECT_CLASS } from "./SettingsPrimitives";
 
-/**
- * Settings → Watched Folders.
- *
- * Registers local game/ROM directories, chooses PC vs emulator mapping, and
- * triggers per-folder or full-library scans.
- */
 export const WatchedFoldersTab: React.FC = () => {
   const emulators = useLibraryStore((s) => s.emulators);
   const scanFolders = useLibraryStore((s) => s.scanFolders);
@@ -31,11 +26,11 @@ export const WatchedFoldersTab: React.FC = () => {
 
   const [folderPath, setFolderPath] = useState("");
   const [scanMode, setScanMode] = useState<"pc" | "emulator">("pc");
-  const [selectedEmuId, setSelectedEmuId] = useState<string>("");
+  const [selectedEmuId, setSelectedEmuId] = useState("");
   const [folderExts, setFolderExts] = useState(".exe,.lnk,.bat");
   const [recursiveDepth, setRecursiveDepth] = useState(2);
 
-  const handleAddWatchedFolder = async (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const saved = await saveScanFolder({
@@ -53,34 +48,19 @@ export const WatchedFoldersTab: React.FC = () => {
     }
   };
 
-  const handleScanModeChange = (mode: "pc" | "emulator") => {
+  const handleModeChange = (mode: "pc" | "emulator") => {
     setScanMode(mode);
     if (mode === "pc") {
       setFolderExts(".exe,.lnk,.bat");
-    } else {
-      const firstEmu = emulators[0];
-      if (firstEmu) {
-        setSelectedEmuId(firstEmu.id);
-        setFolderExts(firstEmu.extensions);
-      }
-    }
-  };
-
-  const handleFolderEmulatorSelect = (id: string) => {
-    setSelectedEmuId(id);
-    const found = emulators.find((e) => e.id === id);
-    if (found && found.extensions) {
-      setFolderExts(found.extensions);
+    } else if (emulators[0]) {
+      setSelectedEmuId(emulators[0].id);
+      setFolderExts(emulators[0].extensions);
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* ---- Register new folder form ---------------------------------------- */}
-      <form
-        onSubmit={handleAddWatchedFolder}
-        className={cn(SURFACE_CLASS, "space-y-4 p-5")}
-      >
+      <form onSubmit={handleAdd} className={cn(SURFACE_CLASS, "space-y-4 p-5")}>
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
           <XeroFolderIcon className="h-4 w-4 text-xero-accent" />
           <span>Register Local Directory for Auto-Scan</span>
@@ -108,31 +88,27 @@ export const WatchedFoldersTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              Mapping Mode
-            </label>
+          <FieldGroup label="Mapping Mode">
             <select
               value={scanMode}
-              onChange={(e) =>
-                handleScanModeChange(e.target.value as "pc" | "emulator")
-              }
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-100"
+              onChange={(e) => handleModeChange(e.target.value as "pc" | "emulator")}
+              className={SETTINGS_SELECT_CLASS}
             >
               <option value="pc">PC Executables (.exe / .lnk / .bat)</option>
               <option value="emulator">Emulator ROM Directory</option>
             </select>
-          </div>
+          </FieldGroup>
 
           {scanMode === "emulator" && (
-            <div>
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Target Emulator Profile
-              </label>
+            <FieldGroup label="Target Emulator Profile">
               <select
                 value={selectedEmuId}
-                onChange={(e) => handleFolderEmulatorSelect(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-100"
+                onChange={(e) => {
+                  setSelectedEmuId(e.target.value);
+                  const found = emulators.find((x) => x.id === e.target.value);
+                  if (found?.extensions) setFolderExts(found.extensions);
+                }}
+                className={SETTINGS_SELECT_CLASS}
               >
                 {emulators.map((emu) => (
                   <option key={emu.id} value={emu.id}>
@@ -140,25 +116,18 @@ export const WatchedFoldersTab: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
+            </FieldGroup>
           )}
 
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              File Extensions
-            </label>
-            <input
-              type="text"
+          <FieldGroup label="File Extensions">
+            <TextInput
               value={folderExts}
               onChange={(e) => setFolderExts(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-700 focus:border-xero-accent focus:outline-none dark:border-white/[0.09] dark:bg-[#101319] dark:text-slate-200"
+              className="mt-1 w-full px-3 py-2 font-mono text-slate-700 dark:text-slate-200"
             />
-          </div>
+          </FieldGroup>
 
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              Subfolder Depth ({recursiveDepth})
-            </label>
+          <FieldGroup label={`Subfolder Depth (${recursiveDepth})`}>
             <input
               type="range"
               min={0}
@@ -167,7 +136,7 @@ export const WatchedFoldersTab: React.FC = () => {
               onChange={(e) => setRecursiveDepth(Number(e.target.value))}
               className="mt-2.5 w-full accent-xero-accent"
             />
-          </div>
+          </FieldGroup>
         </div>
 
         <div className="flex justify-end">
@@ -183,7 +152,6 @@ export const WatchedFoldersTab: React.FC = () => {
         </div>
       </form>
 
-      {/* ---- Registered folders list ----------------------------------------- */}
       <div className="space-y-2.5">
         <h3 className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
           Registered Watched Folders ({scanFolders.length})
@@ -220,12 +188,9 @@ export const WatchedFoldersTab: React.FC = () => {
                       <span className="font-mono text-slate-400 dark:text-slate-500">
                         {folder.extensions}
                       </span>
-                      <span>
-                        • Last scan: {formatLastPlayed(folder.lastScanned)}
-                      </span>
+                      <span>• Last scan: {formatLastPlayed(folder.lastScanned)}</span>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

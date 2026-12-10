@@ -35,7 +35,7 @@ impl AchievementParser for JsonAchievementParser {
 
         if let Some(arr) = root.as_array() {
             let direct = parse_object_array(arr);
-            if !direct.is_empty() {
+            if !direct.is_empty() || arr.is_empty() {
                 return Ok(direct);
             }
             let mut steam_cache = Vec::new();
@@ -45,7 +45,11 @@ impl AchievementParser for JsonAchievementParser {
         }
 
         if let Some(obj) = root.as_object() {
-            if let Some(arr) = obj.get("achievements").and_then(|v| v.as_array()) {
+            if let Some(arr) = obj
+                .get("achievements")
+                .or_else(|| obj.get("items"))
+                .and_then(|v| v.as_array())
+            {
                 return Ok(parse_object_array(arr));
             }
             if obj.get("bAchieved").is_some() {
@@ -56,7 +60,17 @@ impl AchievementParser for JsonAchievementParser {
                     return Ok(steam_cache);
                 }
             }
-            return Ok(parse_key_map(obj));
+            let mapped = parse_key_map(obj);
+            if !mapped.is_empty() {
+                return Ok(mapped);
+            }
+            if obj.is_empty() {
+                return Ok(Vec::new());
+            }
+            let mut steam_cache = Vec::new();
+            let mut seen = HashSet::new();
+            collect_steam_librarycache_items(&root, &mut steam_cache, &mut seen);
+            return Ok(steam_cache);
         }
 
         Err("Unsupported JSON structure (expected array or key map)".to_string())
@@ -68,7 +82,7 @@ fn value_truthy(val: Option<&Value>) -> bool {
         Some(Value::Bool(b)) => *b,
         Some(Value::Number(n)) => n.as_i64().map(|v| v != 0).unwrap_or(false),
         Some(Value::String(s)) => {
-            matches!(s.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
+            matches!(s.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "unlocked" | "earned")
         }
         _ => false,
     }
@@ -91,11 +105,18 @@ fn value_timestamp(val: Option<&Value>) -> Option<String> {
     }
 }
 
-fn pick_str<'a>(obj: &'a serde_json::Map<String, Value>, keys: &[&str]) -> Option<&'a str> {
-    get_key_case_insensitive(obj, keys)
-        .and_then(|v| v.as_str())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
+fn pick_text(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<String> {
+    let val = get_key_case_insensitive(obj, keys)?;
+    match val {
+        Value::String(s) => Some(s.trim().to_string()).filter(|s| !s.is_empty()),
+        Value::Object(map) => map
+            .get("english")
+            .and_then(|v| v.as_str())
+            .or_else(|| map.values().find_map(|v| v.as_str()))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+        _ => None,
+    }
 }
 
 /// Looks up the first key (in caller-defined priority order) while ignoring
@@ -112,89 +133,70 @@ fn get_key_case_insensitive<'a>(
     })
 }
 
+fn parse_entry_obj(api_name: String, obj: &serde_json::Map<String, Value>) -> ParsedAchievement {
+    let unlocked = value_truthy(get_key_case_insensitive(
+        obj,
+        &["earned", "achieved", "unlocked", "bAchieved", "state"],
+    ));
+    let unlocked_at = if unlocked {
+        value_timestamp(get_key_case_insensitive(
+            obj,
+            &["earned_time", "unlocktime", "unlocked_at", "unlockedAt", "rtUnlocked"],
+        ))
+    } else {
+        None
+    };
+    let title = pick_text(obj, &["displayName", "display_name", "title", "strName"])
+        .or_else(|| Some(humanize_api_name(&api_name)));
+    let description = pick_text(obj, &["description", "desc", "strDescription"]);
+    let icon_url = pick_text(obj, &["icon_url", "iconUrl", "icon", "icongray"]);
+
+    ParsedAchievement {
+        api_name,
+        title,
+        description,
+        icon_url,
+        unlocked,
+        unlocked_at,
+    }
+}
+
 fn parse_object_array(arr: &[Value]) -> Vec<ParsedAchievement> {
     let mut out = Vec::with_capacity(arr.len());
     for (idx, item) in arr.iter().enumerate() {
-        let Some(obj) = item.as_object() else {
-            continue;
-        };
-
-        let api_name = pick_str(obj, &["name", "api_name", "apiName", "id"])
-            .map(ToString::to_string)
-            .unwrap_or_else(|| format!("ACH_{idx}"));
-
-        let title = pick_str(obj, &["displayName", "display_name", "title"])
-            .map(ToString::to_string)
-            .or_else(|| Some(humanize_api_name(&api_name)));
-
-        let description = pick_str(obj, &["description", "desc"]).map(ToString::to_string);
-        let icon_url =
-            pick_str(obj, &["icon", "icon_url", "iconUrl", "icongray"]).map(ToString::to_string);
-
-        let unlocked = value_truthy(get_key_case_insensitive(
-            obj,
-            &["earned", "achieved", "unlocked", "state"],
-        ));
-
-        let unlocked_at = if unlocked {
-            value_timestamp(get_key_case_insensitive(
-                obj,
-                &["earned_time", "unlocktime", "unlocked_at", "unlockedAt"],
-            ))
-        } else {
-            None
-        };
-
-        out.push(ParsedAchievement {
-            api_name,
-            title,
-            description,
-            icon_url,
-            unlocked,
-            unlocked_at,
-        });
+        if let Some(obj) = item.as_object() {
+            let api_name = pick_text(obj, &["name", "api_name", "apiName", "id", "strID"])
+                .unwrap_or_else(|| format!("ACH_{idx}"));
+            out.push(parse_entry_obj(api_name, obj));
+        } else if let Some(raw) = item.as_str() {
+            let title = raw.trim();
+            if !title.is_empty() {
+                out.push(ParsedAchievement {
+                    api_name: format!("ACH_{idx}"),
+                    title: Some(title.to_string()),
+                    description: None,
+                    icon_url: None,
+                    unlocked: false,
+                    unlocked_at: None,
+                });
+            }
+        }
     }
     out
 }
 
-fn parse_key_map(map: &serde_json::Map<String, Value>) -> Vec<ParsedAchievement> {    let mut out = Vec::with_capacity(map.len());
+fn parse_key_map(map: &serde_json::Map<String, Value>) -> Vec<ParsedAchievement> {
+    let mut out = Vec::with_capacity(map.len());
     for (key, val) in map {
         if let Some(obj) = val.as_object() {
-            let unlocked = value_truthy(get_key_case_insensitive(
-                obj,
-                &["earned", "achieved", "unlocked", "state"],
-            ));
-            let unlocked_at = if unlocked {
-                value_timestamp(get_key_case_insensitive(
-                    obj,
-                    &["earned_time", "unlocktime", "unlocked_at", "unlockedAt"],
-                ))
-            } else {
-                None
-            };
-            let title = pick_str(obj, &["displayName", "display_name", "title"])
-                .map(ToString::to_string)
-                .or_else(|| Some(humanize_api_name(key)));
-            let description = pick_str(obj, &["description", "desc"]).map(ToString::to_string);
-            let icon_url =
-                pick_str(obj, &["icon", "icon_url", "iconUrl"]).map(ToString::to_string);
-
-            out.push(ParsedAchievement {
-                api_name: key.clone(),
-                title,
-                description,
-                icon_url,
-                unlocked,
-                unlocked_at,
-            });
+            out.push(parse_entry_obj(key.clone(), obj));
         } else if val.is_boolean() || val.is_number() || val.is_string() {
-            let unlocked = value_truthy(Some(val));
             out.push(ParsedAchievement {
                 api_name: key.clone(),
                 title: Some(humanize_api_name(key)),
                 description: None,
                 icon_url: None,
-                unlocked,
+                unlocked: value_truthy(Some(val)),
                 unlocked_at: None,
             });
         }

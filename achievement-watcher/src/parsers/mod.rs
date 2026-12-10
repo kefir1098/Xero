@@ -190,5 +190,24 @@ mod tests {
         assert_eq!(parsed[0].title.as_deref(), Some("First Step"));
         assert!(parsed[0].unlocked);
         assert!(!parsed[1].unlocked);
+
+        let desc_first = "title,description,unlocked\n\"Boss Slayer\",\"Defeat the boss\",true\n";
+        let parsed_desc_first = registry
+            .parse_str(Path::new("list.csv"), desc_first)
+            .expect("title,description,unlocked csv should parse");
+        assert_eq!(parsed_desc_first[0].title.as_deref(), Some("Boss Slayer"));
+        assert_eq!(
+            parsed_desc_first[0].description.as_deref(),
+            Some("Defeat the boss")
+        );
+        assert!(parsed_desc_first[0].unlocked);
+
+        let checklist = "[x] Clear Stage 1\n[ ] Beat Final Boss\n";
+        let parsed_txt = registry
+            .parse_str(Path::new("list.txt"), checklist)
+            .expect("checklist txt should parse");
+        assert_eq!(parsed_txt.len(), 2);
+        assert!(parsed_txt[0].unlocked);
+        assert!(!parsed_txt[1].unlocked);
     }
 }

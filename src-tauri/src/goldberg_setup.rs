@@ -301,22 +301,14 @@ pub fn restore_original_steam_api(game_dir: &Path) -> Result<GoldbergRestoreOutc
         restored_paths.push(original.clone());
     }
 
-    // Put back every pre-existing steam_appid.txt Xero backed up.
-    for (backup, original) in &app_id_backups {
-        if original.exists() {
-            let _ = fs::remove_file(original);
+    // Put back every pre-existing steam_appid.txt / steam_emu.ini Xero backed up.
+    for (label, pairs) in [("steam_appid.txt", &app_id_backups), ("steam_emu.ini", &emu_ini_backups)] {
+        for (backup, original) in pairs {
+            if original.exists() {
+                let _ = fs::remove_file(original);
+            }
+            fs::rename(backup, original).map_err(|e| format!("Failed to restore {label}: {e}"))?;
         }
-        fs::rename(backup, original)
-            .map_err(|e| format!("Failed to restore steam_appid.txt: {e}"))?;
-    }
-
-    // Put back every pre-existing steam_emu.ini Xero backed up.
-    for (backup, original) in &emu_ini_backups {
-        if original.exists() {
-            let _ = fs::remove_file(original);
-        }
-        fs::rename(backup, original)
-            .map_err(|e| format!("Failed to restore steam_emu.ini: {e}"))?;
     }
 
     // Remove Xero-created steam_appid.txt / managed steam_emu.ini files next to the
@@ -433,77 +425,38 @@ pub fn codex_save_paths_in(
     }
 
     let mut out: Vec<PathBuf> = Vec::new();
-    let mut push_unique = |candidate: PathBuf| {
+    let mut push_emu_path = |base: PathBuf, sub: &str| {
+        let candidate = base.join("Steam").join(sub).join(app_id).join("achievements.ini");
         if !out.iter().any(|existing| same_path(existing, &candidate)) {
             out.push(candidate);
         }
     };
 
-    if let Some(public) = public {
-        push_unique(
-            public
-                .join("Documents")
-                .join("Steam")
-                .join("CODEX")
-                .join(app_id)
-                .join("achievements.ini"),
-        );
-    }
-    if let Some(appdata) = appdata {
-        push_unique(
-            appdata
-                .join("Steam")
-                .join("CODEX")
-                .join(app_id)
-                .join("achievements.ini"),
-        );
-    }
-    if let Some(programdata) = programdata {
-        push_unique(
-            programdata
-                .join("Steam")
-                .join("CODEX")
-                .join(app_id)
-                .join("achievements.ini"),
-        );
-    }
-    if let Some(userprofile) = userprofile {
-        push_unique(
-            userprofile
-                .join("Documents")
-                .join("Steam")
-                .join("CODEX")
-                .join(app_id)
-                .join("achievements.ini"),
-        );
+    for root in [
+        public.map(|p| p.join("Documents")),
+        appdata.map(Path::to_path_buf),
+        programdata.map(Path::to_path_buf),
+        userprofile.map(|p| p.join("Documents")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        push_emu_path(root, "CODEX");
     }
 
-    if let Some(raw_user) = user_name.map(str::trim) {
-        if !raw_user.is_empty()
-            && !raw_user.eq_ignore_ascii_case("codex")
-            && raw_user
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    if let Some(raw_user) = user_name.map(str::trim).filter(|u| {
+        !u.is_empty()
+            && !u.eq_ignore_ascii_case("codex")
+            && u.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    }) {
+        for root in [
+            public.map(|p| p.join("Documents")),
+            programdata.map(Path::to_path_buf),
+        ]
+        .into_iter()
+        .flatten()
         {
-            if let Some(public) = public {
-                push_unique(
-                    public
-                        .join("Documents")
-                        .join("Steam")
-                        .join(raw_user)
-                        .join(app_id)
-                        .join("achievements.ini"),
-                );
-            }
-            if let Some(programdata) = programdata {
-                push_unique(
-                    programdata
-                        .join("Steam")
-                        .join(raw_user)
-                        .join(app_id)
-                        .join("achievements.ini"),
-                );
-            }
+            push_emu_path(root, raw_user);
         }
     }
 

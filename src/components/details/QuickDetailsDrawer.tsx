@@ -196,41 +196,21 @@ export const QuickDetailsDrawer: React.FC = () => {
         {/* Clean divider-separated metadata list + overview + paths. */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-slate-200/80 py-3.5 dark:border-white/[0.07]">
-            <div>
-              <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                Playtime
+            {[
+              { label: "Playtime", value: formatPlaytime(game.playtimeSeconds), extra: "uppercase tracking-wide" },
+              { label: "Last Played", value: formatLastPlayed(game.lastPlayed) },
+              { label: "Release Year", value: game.releaseYear ?? "—" },
+              { label: "Genre", value: game.genre || "—", extra: "truncate" },
+            ].map((cell) => (
+              <div key={cell.label}>
+                <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                  {cell.label}
+                </div>
+                <div className={`mt-0.5 text-xs font-bold text-slate-800 dark:text-slate-100 ${cell.extra ?? ""}`}>
+                  {cell.value}
+                </div>
               </div>
-              <div className="mt-0.5 text-xs font-bold uppercase tracking-wide text-slate-800 dark:text-slate-100">
-                {formatPlaytime(game.playtimeSeconds)}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                Last Played
-              </div>
-              <div className="mt-0.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                {formatLastPlayed(game.lastPlayed)}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                Release Year
-              </div>
-              <div className="mt-0.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                {game.releaseYear ?? "—"}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                Genre
-              </div>
-              <div className="mt-0.5 truncate text-xs font-bold text-slate-800 dark:text-slate-100">
-                {game.genre || "—"}
-              </div>
-            </div>
+            ))}
           </div>
 
           {/* Direct jump into this title's Achievements page */}

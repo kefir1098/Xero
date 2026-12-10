@@ -7,6 +7,7 @@
 import type {
   AutoCoverPolicy,
   Category,
+  DashboardStyle,
   EmulatorProfile,
   FilterTab,
   GameRecord,
@@ -104,6 +105,7 @@ export interface LibraryStoreState {
   themeMode: ThemeMode;
   isDark: boolean;
   accentColor: string;
+  dashboardStyle: DashboardStyle;
   uiDensity: UiDensity;
   uiSoundsEnabled: boolean;
   selectedAchievementGameId: string | null;
@@ -153,6 +155,7 @@ export interface LibraryStoreState {
   setAccentColor: (hex: string) => void;
   resetAccentColor: () => void;
   syncAccentColor: (hex: string) => void;
+  setDashboardStyle: (style: DashboardStyle) => void;
   setUiDensity: (density: UiDensity) => void;
   setUiSoundsEnabled: (enabled: boolean) => void;
   openAchievementsForGame: (gameId: string) => void;

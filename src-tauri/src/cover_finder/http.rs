@@ -17,7 +17,7 @@ const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024; // 10 MB strict cap
 const MAX_REDIRECTS: usize = 3;
 
 /// Builds a `ureq` agent with native Windows TLS and manual redirect handling.
-pub(super) fn build_http_agent() -> Result<ureq::Agent, String> {
+pub(crate) fn build_http_agent() -> Result<ureq::Agent, String> {
     let tls = native_tls::TlsConnector::new()
         .map_err(|e| format!("Failed to initialize native Windows TLS: {e}"))?;
     Ok(ureq::AgentBuilder::new()
@@ -55,6 +55,11 @@ pub(super) fn safe_get(agent: &ureq::Agent, initial_url: &str) -> Option<ureq::R
         return if status == 200 { Some(resp) } else { None };
     }
     None
+}
+
+/// GETs a URL while validating each redirect hop, reading the response body as text.
+pub(crate) fn safe_get_text(agent: &ureq::Agent, initial_url: &str) -> Option<String> {
+    safe_get(agent, initial_url)?.into_string().ok()
 }
 
 /// Downloads an image into managed assets, rejecting tracking pixels and non-raster payloads.

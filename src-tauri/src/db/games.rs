@@ -29,6 +29,54 @@ fn infer_origin_label(exe_path: &str, platform: &str, emulator_id: Option<&str>)
     }
 }
 
+const GAME_COLUMNS: &str = "id, title, platform, emulator_id, executable_path, working_dir, launch_args,
+        description, release_year, genre, cover_path, banner_path, is_favorite,
+        playtime_seconds, last_played, created_at, achievement_status, achievement_source,
+        achievement_file_path, steam_app_id";
+
+fn row_to_game(
+    row: &rusqlite::Row<'_>,
+    category_ids: Vec<String>,
+    (achievements_unlocked, achievements_total): (i64, i64),
+) -> rusqlite::Result<GameRecord> {
+    let id: String = row.get(0)?;
+    let platform: String = row.get(2)?;
+    let emulator_id: Option<String> = row.get(3)?;
+    let executable_path: String = row.get(4)?;
+    let raw_source: String = row.get(17)?;
+    let achievement_source = if raw_source.trim().is_empty() {
+        infer_origin_label(&executable_path, &platform, emulator_id.as_deref())
+    } else {
+        raw_source
+    };
+
+    Ok(GameRecord {
+        id,
+        title: row.get(1)?,
+        platform,
+        emulator_id,
+        executable_path,
+        working_dir: row.get(5)?,
+        launch_args: row.get(6)?,
+        description: row.get(7)?,
+        release_year: row.get(8)?,
+        genre: row.get(9)?,
+        cover_path: row.get(10)?,
+        banner_path: row.get(11)?,
+        is_favorite: row.get::<_, i32>(12)? != 0,
+        playtime_seconds: row.get(13)?,
+        last_played: row.get(14)?,
+        created_at: row.get(15)?,
+        category_ids,
+        achievement_status: row.get(16)?,
+        achievement_source,
+        achievement_file_path: row.get(18)?,
+        steam_app_id: row.get(19)?,
+        achievements_unlocked,
+        achievements_total,
+    })
+}
+
 /// Returns every game ordered alphabetically, including category IDs and achievement counts.
 pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
     let mut cat_map: HashMap<String, Vec<String>> = HashMap::new();
@@ -37,11 +85,8 @@ pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
             .prepare("SELECT game_id, category_id FROM game_categories")
             .map_err(|e| format!("Failed to prepare game_categories query: {e}"))?;
         let rows = cat_stmt
-            .query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
+            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
             .map_err(|e| format!("Failed to query game_categories: {e}"))?;
-
         for row in rows {
             let (game_id, cat_id) = row.map_err(|e| e.to_string())?;
             cat_map.entry(game_id).or_default().push(cat_id);
@@ -60,9 +105,7 @@ pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
             )
             .map_err(|e| e.to_string())?;
         let rows = ach_stmt
-            .query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
-            })
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))
             .map_err(|e| e.to_string())?;
         for row in rows {
             let (gid, unl, tot) = row.map_err(|e| e.to_string())?;
@@ -70,68 +113,21 @@ pub fn list_games(conn: &Connection) -> Result<Vec<GameRecord>, String> {
         }
     }
 
+    let sql = format!("SELECT {GAME_COLUMNS} FROM games ORDER BY title COLLATE NOCASE ASC");
     let mut stmt = conn
-        .prepare(
-            "SELECT id, title, platform, emulator_id, executable_path, working_dir, launch_args,
-                    description, release_year, genre, cover_path, banner_path, is_favorite,
-                    playtime_seconds, last_played, created_at, achievement_status, achievement_source,
-                    achievement_file_path, steam_app_id
-             FROM games
-             ORDER BY title COLLATE NOCASE ASC",
-        )
+        .prepare(&sql)
         .map_err(|e| format!("Failed to prepare games query: {e}"))?;
 
     let rows = stmt
         .query_map([], |row| {
             let id: String = row.get(0)?;
-            let platform: String = row.get(2)?;
-            let emulator_id: Option<String> = row.get(3)?;
-            let executable_path: String = row.get(4)?;
-            let is_fav: i32 = row.get(12)?;
-            let raw_status: String = row.get(16)?;
-            let raw_source: String = row.get(17)?;
-            let achievement_file_path: String = row.get(18)?;
-            let steam_app_id: String = row.get(19)?;
-            let (unlocked, total) = ach_counts.get(&id).copied().unwrap_or((0, 0));
-            let source = if raw_source.trim().is_empty() {
-                infer_origin_label(&executable_path, &platform, emulator_id.as_deref())
-            } else {
-                raw_source
-            };
-
-            Ok(GameRecord {
-                category_ids: cat_map.remove(&id).unwrap_or_default(),
-                id,
-                title: row.get(1)?,
-                platform,
-                emulator_id,
-                executable_path,
-                working_dir: row.get(5)?,
-                launch_args: row.get(6)?,
-                description: row.get(7)?,
-                release_year: row.get(8)?,
-                genre: row.get(9)?,
-                cover_path: row.get(10)?,
-                banner_path: row.get(11)?,
-                is_favorite: is_fav != 0,
-                playtime_seconds: row.get(13)?,
-                last_played: row.get(14)?,
-                created_at: row.get(15)?,
-                achievement_status: raw_status,
-                achievement_source: source,
-                achievement_file_path,
-                steam_app_id,
-                achievements_unlocked: unlocked,
-                achievements_total: total,
-            })
+            let counts = ach_counts.get(&id).copied().unwrap_or((0, 0));
+            let cats = cat_map.remove(&id).unwrap_or_default();
+            row_to_game(row, cats, counts)
         })
         .map_err(|e| format!("Failed to read games: {e}"))?;
 
-    let mut out = Vec::new();
-    for item in rows {
-        out.push(item.map_err(|e| e.to_string())?);
-    }
-    Ok(out)
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
 /// Loads a single game by ID, including its categories and achievement counts.
@@ -145,7 +141,7 @@ pub fn get_game_by_id(conn: &Connection, game_id: &str) -> Result<GameRecord, St
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
 
-    let (unlocked, total): (i64, i64) = conn
+    let counts: (i64, i64) = conn
         .query_row(
             "SELECT COALESCE(SUM(CASE WHEN unlocked = 1 THEN 1 ELSE 0 END), 0), COUNT(*)
              FROM game_achievements WHERE game_id = ?1",
@@ -154,56 +150,9 @@ pub fn get_game_by_id(conn: &Connection, game_id: &str) -> Result<GameRecord, St
         )
         .unwrap_or((0, 0));
 
-    conn.query_row(
-        "SELECT id, title, platform, emulator_id, executable_path, working_dir, launch_args,
-                description, release_year, genre, cover_path, banner_path, is_favorite,
-                playtime_seconds, last_played, created_at, achievement_status, achievement_source,
-                achievement_file_path, steam_app_id
-         FROM games WHERE id = ?1",
-        params![game_id],
-        |row| {
-            let platform: String = row.get(2)?;
-            let emulator_id: Option<String> = row.get(3)?;
-            let executable_path: String = row.get(4)?;
-            let is_fav: i32 = row.get(12)?;
-            let raw_status: String = row.get(16)?;
-            let raw_source: String = row.get(17)?;
-            let achievement_file_path: String = row.get(18)?;
-            let steam_app_id: String = row.get(19)?;
-            let source = if raw_source.trim().is_empty() {
-                infer_origin_label(&executable_path, &platform, emulator_id.as_deref())
-            } else {
-                raw_source
-            };
-
-            Ok(GameRecord {
-                id: row.get(0)?,
-                title: row.get(1)?,
-                platform,
-                emulator_id,
-                executable_path,
-                working_dir: row.get(5)?,
-                launch_args: row.get(6)?,
-                description: row.get(7)?,
-                release_year: row.get(8)?,
-                genre: row.get(9)?,
-                cover_path: row.get(10)?,
-                banner_path: row.get(11)?,
-                is_favorite: is_fav != 0,
-                playtime_seconds: row.get(13)?,
-                last_played: row.get(14)?,
-                created_at: row.get(15)?,
-                category_ids,
-                achievement_status: raw_status,
-                achievement_source: source,
-                achievement_file_path,
-                steam_app_id,
-                achievements_unlocked: unlocked,
-                achievements_total: total,
-            })
-        },
-    )
-    .map_err(|e| format!("Game not found ({game_id}): {e}"))
+    let sql = format!("SELECT {GAME_COLUMNS} FROM games WHERE id = ?1");
+    conn.query_row(&sql, params![game_id], |row| row_to_game(row, category_ids, counts))
+        .map_err(|e| format!("Game not found ({game_id}): {e}"))
 }
 
 /// Creates a game or updates an existing one, importing artwork and applying categories.

@@ -135,23 +135,14 @@ export const GameEditorModal: React.FC = () => {
     }
   };
 
-  const handlePickCover = async () => {
-    const img = await pickArtworkImage("Select Box Art Cover (2:3)");
+  const pickAndImportArtwork = async (kind: "covers" | "banners", title: string) => {
+    const img = await pickArtworkImage(title);
     if (!img) return;
     try {
-      const imported = await api.importArtwork(img, "covers");
-      setForm((prev) => ({ ...prev, coverPath: imported }));
-    } catch (err) {
-      showToast(String(err), "error");
-    }
-  };
-
-  const handlePickBanner = async () => {
-    const img = await pickArtworkImage("Select Background Banner (16:9)");
-    if (!img) return;
-    try {
-      const imported = await api.importArtwork(img, "banners");
-      setForm((prev) => ({ ...prev, bannerPath: imported }));
+      const imported = await api.importArtwork(img, kind);
+      setForm((prev) =>
+        kind === "covers" ? { ...prev, coverPath: imported } : { ...prev, bannerPath: imported }
+      );
     } catch (err) {
       showToast(String(err), "error");
     }
@@ -290,8 +281,8 @@ export const GameEditorModal: React.FC = () => {
             setForm={setForm}
             coverPreview={coverPreview}
             bannerPreview={bannerPreview}
-            onPickCover={handlePickCover}
-            onPickBanner={handlePickBanner}
+            onPickCover={() => void pickAndImportArtwork("covers", "Select Box Art Cover (2:3)")}
+            onPickBanner={() => void pickAndImportArtwork("banners", "Select Background Banner (16:9)")}
             confirmAutoArt={confirmAutoArt}
             setConfirmAutoArt={setConfirmAutoArt}
             coverSearchQuery={coverSearchQuery}

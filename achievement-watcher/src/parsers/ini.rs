@@ -223,7 +223,10 @@ impl AchievementParser for IniAchievementParser {
 }
 
 fn parse_ini_bool(raw: &str) -> bool {
-    matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
+    matches!(
+        raw.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes" | "unlocked" | "earned"
+    )
 }
 
 #[cfg(test)]

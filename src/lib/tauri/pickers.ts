@@ -2,56 +2,28 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import { isTauriRuntime } from "@/lib/tauri/runtime";
 
-/**
- * Native file/folder pickers. Each helper returns `null` when the user cancels
- * or when the app is running in a plain browser preview.
- */
-
 const ROM_EXTENSIONS = [
-  "exe",
-  "lnk",
-  "bat",
-  "iso",
-  "chd",
-  "rvz",
-  "gcz",
-  "wbfs",
-  "nsp",
-  "xci",
-  "xex",
-  "xiso",
-  "cso",
-  "pbp",
-  "bin",
-  "cue",
-  "pkg",
-  "wua",
-  "wux",
-  "rpx",
-  "gba",
-  "gbc",
-  "gb",
-  "sfc",
-  "smc",
-  "nes",
-  "z64",
-  "n64",
-  "nds",
-  "zip",
+  "exe", "lnk", "bat", "iso", "chd", "rvz", "gcz", "wbfs", "nsp", "xci",
+  "xex", "xiso", "cso", "pbp", "bin", "cue", "pkg", "wua", "wux", "rpx",
+  "gba", "gbc", "gb", "sfc", "smc", "nes", "z64", "n64", "nds", "zip",
 ];
 
-/** Picks a game executable or ROM, optionally extending the extension list. */
-export async function pickGameOrRomFile(extraExtensions: string[] = []): Promise<string | null> {
+async function pickPath(
+  opts: Parameters<typeof open>[0]
+): Promise<string | null> {
   if (!isTauriRuntime()) return null;
+  const selected = await open({ multiple: false, ...opts });
+  return typeof selected === "string" ? selected : null;
+}
+
+export function pickGameOrRomFile(extraExtensions: string[] = []): Promise<string | null> {
   const extensions = Array.from(
     new Set([
       ...ROM_EXTENSIONS,
       ...extraExtensions.map((e) => e.replace(/^\./, "").toLowerCase()).filter(Boolean),
     ])
   );
-
-  const selected = await open({
-    multiple: false,
+  return pickPath({
     directory: false,
     title: "Select Game Executable or ROM",
     filters: [
@@ -60,15 +32,10 @@ export async function pickGameOrRomFile(extraExtensions: string[] = []): Promise
       { name: "All Files", extensions: ["*"] },
     ],
   });
-
-  return typeof selected === "string" ? selected : null;
 }
 
-/** Picks an emulator executable. */
-export async function pickEmulatorExecutable(): Promise<string | null> {
-  if (!isTauriRuntime()) return null;
-  const selected = await open({
-    multiple: false,
+export const pickEmulatorExecutable = () =>
+  pickPath({
     directory: false,
     title: "Select Emulator Executable (.exe)",
     filters: [
@@ -77,51 +44,22 @@ export async function pickEmulatorExecutable(): Promise<string | null> {
     ],
   });
 
-  return typeof selected === "string" ? selected : null;
-}
-
-/** Picks a cover or banner image. */
-export async function pickArtworkImage(title = "Select Artwork Image"): Promise<string | null> {
-  if (!isTauriRuntime()) return null;
-  const selected = await open({
-    multiple: false,
+export const pickArtworkImage = (title = "Select Artwork Image") =>
+  pickPath({
     directory: false,
     title,
-    filters: [
-      { name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "avif"] },
-    ],
+    filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "avif"] }],
   });
 
-  return typeof selected === "string" ? selected : null;
-}
+export const pickFolder = (title = "Select Folder to Scan") =>
+  pickPath({ directory: true, title });
 
-/** Picks a folder to register as a watched library. */
-export async function pickFolder(title = "Select Folder to Scan"): Promise<string | null> {
-  if (!isTauriRuntime()) return null;
-  const selected = await open({
-    multiple: false,
-    directory: true,
-    title,
-  });
-
-  return typeof selected === "string" ? selected : null;
-}
-
-/** Picks a local achievement file (JSON / INI / CSV / TXT). */
-export async function pickAchievementFile(): Promise<string | null> {
-  if (!isTauriRuntime()) return null;
-  const selected = await open({
-    multiple: false,
+export const pickAchievementFile = () =>
+  pickPath({
     directory: false,
     title: "Load Achievements from File (JSON / INI / CSV / TXT)",
     filters: [
-      {
-        name: "Achievement Files",
-        extensions: ["json", "ini", "csv", "txt"],
-      },
+      { name: "Achievement Files", extensions: ["json", "ini", "csv", "txt"] },
       { name: "All Files", extensions: ["*"] },
     ],
   });
-
-  return typeof selected === "string" ? selected : null;
-}

@@ -4,6 +4,7 @@ import { ActiveSessionOverlay } from "@/components/overlays/ActiveSessionOverlay
 import { BackdropLayer } from "@/components/layout/BackdropLayer";
 import { CleanGridView } from "@/components/library/CleanGridView";
 import { ControlBarHints } from "@/components/layout/ControlBarHints";
+import { AuroraCoverStrip } from "@/components/library/AuroraCoverStrip";
 import { CoverCarousel3D } from "@/components/library/CoverCarousel3D";
 import { CoverPermissionModal } from "@/components/overlays/CoverPermissionModal";
 import { EmptyLibraryState } from "@/components/library/EmptyLibraryState";
@@ -47,6 +48,7 @@ export const App: React.FC = () => {
   const isLoading = useLibraryStore((s) => s.isLoading);
   const games = useLibraryStore((s) => s.games);
   const viewMode = useLibraryStore((s) => s.viewMode);
+  const dashboardStyle = useLibraryStore((s) => s.dashboardStyle);
   const bootIntroEnabled = useLibraryStore((s) => s.bootIntroEnabled);
   const bootSoundEnabled = useLibraryStore((s) => s.bootSoundEnabled);
   const bootCompleted = useLibraryStore((s) => s.bootCompleted);
@@ -207,9 +209,11 @@ export const App: React.FC = () => {
       onClick={() => {
         if (contextMenu) closeContextMenu();
       }}
-      className={`relative flex h-screen w-screen flex-col overflow-hidden bg-[#f6f7f9] text-[#2b303a] dark:bg-[#111318] dark:text-[#e6e9ef] ${
-        activeGameId ? "aurora-paused" : ""
-      }`}
+      className={`relative flex h-screen w-screen flex-col overflow-hidden ${
+        dashboardStyle === "aurora"
+          ? "dark bg-[#12101f] text-[#eef0f6]"
+          : "bg-[#f6f7f9] text-[#2b303a] dark:bg-[#111318] dark:text-[#e6e9ef]"
+      } ${activeGameId ? "aurora-paused" : ""}`}
     >
       {/* Ambient palette wash derived from the focused game. */}
       <BackdropLayer game={focusedGame} />
@@ -246,12 +250,16 @@ export const App: React.FC = () => {
           ) : filteredGames.length === 0 ? (
             <EmptyLibraryState hasTotalGames={games.length > 0} />
           ) : viewMode === "carousel" ? (
-            /* Carousel + title are centered together as one group so the scrubber
-               sits directly above the game title (no leftover gap). */
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-              <CoverCarousel3D games={filteredGames} />
-              <FocusedGameHud game={focusedGame} />
-            </div>
+            dashboardStyle === "aurora" ? (
+              <AuroraCoverStrip games={filteredGames} />
+            ) : (
+              /* Carousel + title are centered together as one group so the scrubber
+                 sits directly above the game title (no leftover gap). */
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+                <CoverCarousel3D games={filteredGames} />
+                <FocusedGameHud game={focusedGame} />
+              </div>
+            )
           ) : (
             <>
               <CleanGridView games={filteredGames} />

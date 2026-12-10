@@ -125,63 +125,45 @@ impl SchemaResolver {
         if let Some(ref api_key) = self.steam_api_key {
             match self.fetch_steam_web_api(api_key, app_id) {
                 Ok(list) if !list.is_empty() => {
-                    let _ = self.write_disk_cache(app_id, "steam_web_api", &list);
-                    if let Ok(mut guard) = self.memory_cache.lock() {
-                        guard.insert(app_id, list.clone());
-                    }
+                    self.store_cached_schema(app_id, "steam_web_api", &list);
                     return Ok(list);
                 }
-                Ok(_) => {
-                    // Empty response from Web API -> try Steam Community page fallback before concluding empty.
-                }
-                Err(err) => {
-                    api_error = Some(err);
-                }
+                Ok(_) => {}
+                Err(err) => api_error = Some(err),
             }
         }
 
         // Step 3: Public, key-less Steam `Player.GetGameAchievements` endpoint.
-        // This is what the modern Steam Community achievements page itself uses;
-        // unlike the old /stats/ HTML page it still returns metadata for games
-        // whose community page is now a client-rendered app.
         let mut game_achievements_error: Option<SchemaError> = None;
         match self.fetch_steam_game_achievements(app_id) {
             Ok(list) if !list.is_empty() => {
-                let _ = self.write_disk_cache(app_id, "steam_game_achievements", &list);
-                if let Ok(mut guard) = self.memory_cache.lock() {
-                    guard.insert(app_id, list.clone());
-                }
+                self.store_cached_schema(app_id, "steam_game_achievements", &list);
                 return Ok(list);
             }
-            Ok(_) => {
-                // Empty response -> try the legacy HTML page before concluding empty.
-            }
-            Err(err) => {
-                game_achievements_error = Some(err);
-            }
+            Ok(_) => {}
+            Err(err) => game_achievements_error = Some(err),
         }
 
         // Step 4: Legacy Steam Community achievements HTML fallback.
-        // Note: `fetch_steam_community_html` returns `Ok(vec![])` only when
-        // Steam explicitly reports no stats/achievements exist (e.g. Undertale);
-        // genuine HTTP or parse failures return `Err(...)`.
         match self.fetch_steam_community_html(app_id) {
             Ok(list) => {
                 if !list.is_empty() {
-                    let _ = self.write_disk_cache(app_id, "steam_community_html", &list);
-                    if let Ok(mut guard) = self.memory_cache.lock() {
-                        guard.insert(app_id, list.clone());
-                    }
+                    self.store_cached_schema(app_id, "steam_community_html", &list);
                 }
                 Ok(list)
             }
-            Err(html_err) => {
-                if let Some(prev_err) = game_achievements_error.or(api_error) {
-                    Err(SchemaError::Http(format!("{prev_err}; fallback failed: {html_err}")))
-                } else {
-                    Err(html_err)
-                }
-            }
+            Err(html_err) => Err(game_achievements_error
+                .or(api_error)
+                .map_or(html_err.clone(), |prev| {
+                    SchemaError::Http(format!("{prev}; fallback failed: {html_err}"))
+                })),
+        }
+    }
+
+    fn store_cached_schema(&self, app_id: u32, source: &str, list: &[AchievementMetadata]) {
+        let _ = self.write_disk_cache(app_id, source, list);
+        if let Ok(mut guard) = self.memory_cache.lock() {
+            guard.insert(app_id, list.to_vec());
         }
     }
 
@@ -320,29 +302,7 @@ impl SchemaResolver {
             app_id,
             urlencoding::encode(&self.language),
         );
-
-        let agent = ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_secs(6))
-            .timeout_read(Duration::from_secs(10))
-            .user_agent(BROWSER_USER_AGENT)
-            .build();
-
-        let resp = agent
-            .get(&url)
-            .call()
-            .map_err(|e| SchemaError::Http(format!("Web API request failed: {e}")))?;
-
-        let status = resp.status();
-        if status != 200 {
-            return Err(SchemaError::Http(format!(
-                "Web API returned HTTP {status} for AppID {app_id}"
-            )));
-        }
-
-        let json: serde_json::Value = resp
-            .into_json()
-            .map_err(|e| SchemaError::Parse(format!("Invalid Web API JSON: {e}")))?;
-
+        let json = fetch_steam_json(&url, 0, "Web API", app_id)?;
         let Some(arr) = json
             .pointer("/game/availableGameStats/achievements")
             .and_then(|v| v.as_array())
@@ -350,59 +310,23 @@ impl SchemaResolver {
             return Ok(Vec::new());
         };
 
-        let list: Vec<AchievementMetadata> = arr
+        Ok(arr
             .iter()
             .filter_map(|entry| {
-                let api_name = entry.get("name")?.as_str()?.trim().to_string();
-                if api_name.is_empty() {
-                    return None;
-                }
-                let display_name = entry
-                    .get("displayName")
-                    .and_then(|v| v.as_str())
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| humanize_api_name(&api_name));
-                let description = entry
-                    .get("description")
-                    .and_then(|v| v.as_str())
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(ToString::to_string);
-                let icon_url = entry
-                    .get("icon")
-                    .and_then(|v| v.as_str())
-                    .map(str::trim)
-                    .unwrap_or("")
-                    .to_string();
-                let icon_gray_url = entry
-                    .get("icongray")
-                    .and_then(|v| v.as_str())
-                    .map(str::trim)
-                    .unwrap_or("")
-                    .to_string();
-
+                let api_name = str_field(entry, &["name"])?;
                 Some(AchievementMetadata {
+                    display_name: str_field(entry, &["displayName"])
+                        .unwrap_or_else(|| humanize_api_name(&api_name)),
+                    description: str_field(entry, &["description"]),
+                    icon_url: str_field(entry, &["icon"]).unwrap_or_default(),
+                    icon_gray_url: str_field(entry, &["icongray"]).unwrap_or_default(),
                     api_name,
-                    display_name,
-                    description,
-                    icon_url,
-                    icon_gray_url,
                     global_percent: None,
                 })
             })
-            .collect();
-
-        Ok(list)
+            .collect())
     }
 
-    /// Fetches achievement metadata from the public `Player.GetGameAchievements`
-    /// endpoint (`IPlayerService/GetGameAchievements/v1`).
-    ///
-    /// This endpoint does not require an API key, but it only returns data when
-    /// a language is supplied. Icons come back as bare filenames; they are
-    /// expanded into full Steam CDN URLs.
     fn fetch_steam_game_achievements(
         &self,
         app_id: u32,
@@ -412,29 +336,7 @@ impl SchemaResolver {
             app_id,
             urlencoding::encode(&self.language),
         );
-
-        let agent = ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_secs(6))
-            .timeout_read(Duration::from_secs(10))
-            .user_agent(BROWSER_USER_AGENT)
-            .build();
-
-        let resp = agent
-            .get(&url)
-            .call()
-            .map_err(|e| SchemaError::Http(format!("GetGameAchievements request failed: {e}")))?;
-
-        let status = resp.status();
-        if status != 200 {
-            return Err(SchemaError::Http(format!(
-                "GetGameAchievements returned HTTP {status} for AppID {app_id}"
-            )));
-        }
-
-        let json: serde_json::Value = resp
-            .into_json()
-            .map_err(|e| SchemaError::Parse(format!("Invalid GetGameAchievements JSON: {e}")))?;
-
+        let json = fetch_steam_json(&url, 0, "GetGameAchievements", app_id)?;
         Ok(parse_game_achievements_json(app_id, &json))
     }
 
@@ -446,39 +348,50 @@ impl SchemaResolver {
             "https://steamcommunity.com/stats/{app_id}/achievements/?l={}",
             urlencoding::encode(&self.language),
         );
-
-        let agent = ureq::AgentBuilder::new()
-            .redirects(8)
-            .timeout_connect(Duration::from_secs(6))
-            .timeout_read(Duration::from_secs(10))
-            .user_agent(BROWSER_USER_AGENT)
-            .build();
-
-        let resp = agent
-            .get(&url)
-            .call()
-            .map_err(|e| SchemaError::Http(format!("Steam Community request failed: {e}")))?;
-
-        let status = resp.status();
-        if status != 200 {
-            return Err(SchemaError::Http(format!(
-                "Steam Community returned HTTP {status} for AppID {app_id}"
-            )));
-        }
-
+        let resp = steam_get(&url, 8, "Steam Community", app_id)?;
         let final_url = resp.get_url().to_ascii_lowercase();
         let body = resp
             .into_string()
             .map_err(|e| SchemaError::Http(format!("Failed to read Steam Community HTML: {e}")))?;
 
-        // When Steam redirects a /stats/<id>/achievements/ URL to a non-stats store/app page,
-        // the title genuinely has no Steam achievements page.
         if !final_url.contains("/stats/") {
             return Ok(Vec::new());
         }
-
         parse_steam_community_html(&body)
     }
+}
+
+fn steam_get(url: &str, redirects: u32, label: &str, app_id: u32) -> Result<ureq::Response, SchemaError> {
+    let agent = ureq::AgentBuilder::new()
+        .redirects(redirects)
+        .timeout_connect(Duration::from_secs(6))
+        .timeout_read(Duration::from_secs(10))
+        .user_agent(BROWSER_USER_AGENT)
+        .build();
+    let resp = agent
+        .get(url)
+        .call()
+        .map_err(|e| SchemaError::Http(format!("{label} request failed: {e}")))?;
+    let status = resp.status();
+    if status != 200 {
+        return Err(SchemaError::Http(format!("{label} returned HTTP {status} for AppID {app_id}")));
+    }
+    Ok(resp)
+}
+
+fn fetch_steam_json(url: &str, redirects: u32, label: &str, app_id: u32) -> Result<serde_json::Value, SchemaError> {
+    steam_get(url, redirects, label, app_id)?
+        .into_json()
+        .map_err(|e| SchemaError::Parse(format!("Invalid {label} JSON: {e}")))
+}
+
+fn str_field(entry: &serde_json::Value, keys: &[&str]) -> Option<String> {
+    keys.iter()
+        .find_map(|k| entry.get(*k))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
 }
 
 /// Parses a game-local `steam_settings/achievements.json` schema file.

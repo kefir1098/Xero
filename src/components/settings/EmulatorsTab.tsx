@@ -13,73 +13,56 @@ import {
 } from "@/components/ui";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type { EmulatorProfile } from "@/types/models";
+import { FieldGroup } from "./SettingsPrimitives";
 
-/**
- * Settings → Emulators.
- *
- * Lists seeded/custom emulator profiles and provides a small create/edit form
- * with .exe picker, CLI argument template, and extension list.
- */
+const EMPTY_FORM = {
+  name: "",
+  platform: "",
+  executablePath: "",
+  argsTemplate: '"{rom}"',
+  extensions: ".iso,.chd",
+};
+
 export const EmulatorsTab: React.FC = () => {
   const emulators = useLibraryStore((s) => s.emulators);
   const saveEmulator = useLibraryStore((s) => s.saveEmulator);
   const removeEmulator = useLibraryStore((s) => s.removeEmulator);
   const showToast = useLibraryStore((s) => s.showToast);
 
-  const [editingEmu, setEditingEmu] = useState<EmulatorProfile | null>(null);
-  const [emuName, setEmuName] = useState("");
-  const [emuPlatform, setEmuPlatform] = useState("");
-  const [emuExePath, setEmuExePath] = useState("");
-  const [emuArgs, setEmuArgs] = useState('"{rom}"');
-  const [emuExts, setEmuExts] = useState(".iso,.chd");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
 
-  const startEditEmulator = (emu: EmulatorProfile) => {
-    setEditingEmu(emu);
-    setEmuName(emu.name);
-    setEmuPlatform(emu.platform);
-    setEmuExePath(emu.executablePath);
-    setEmuArgs(emu.argsTemplate);
-    setEmuExts(emu.extensions);
+  const startEdit = (emu: EmulatorProfile) => {
+    setEditingId(emu.id);
+    setForm({
+      name: emu.name,
+      platform: emu.platform,
+      executablePath: emu.executablePath,
+      argsTemplate: emu.argsTemplate,
+      extensions: emu.extensions,
+    });
   };
 
-  const resetEmulatorForm = () => {
-    setEditingEmu(null);
-    setEmuName("");
-    setEmuPlatform("");
-    setEmuExePath("");
-    setEmuArgs('"{rom}"');
-    setEmuExts(".iso,.chd");
+  const resetForm = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
   };
 
-  const handleQuickLocateEmulator = async (emu: EmulatorProfile) => {
+  const handleQuickLocate = async (emu: EmulatorProfile) => {
     const exe = await pickEmulatorExecutable();
     if (!exe) return;
     try {
-      await saveEmulator({
-        id: emu.id,
-        name: emu.name,
-        platform: emu.platform,
-        executablePath: exe,
-        argsTemplate: emu.argsTemplate,
-        extensions: emu.extensions,
-      });
+      await saveEmulator({ ...emu, executablePath: exe });
     } catch (err) {
       showToast(String(err), "error");
     }
   };
 
-  const handleSaveEmulatorForm = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await saveEmulator({
-        id: editingEmu?.id ?? null,
-        name: emuName,
-        platform: emuPlatform,
-        executablePath: emuExePath,
-        argsTemplate: emuArgs,
-        extensions: emuExts,
-      });
-      resetEmulatorForm();
+      await saveEmulator({ id: editingId, ...form });
+      resetForm();
     } catch (err) {
       showToast(String(err), "error");
     }
@@ -87,7 +70,6 @@ export const EmulatorsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* ---- Existing profiles ---------------------------------------------- */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h3 className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
@@ -125,11 +107,8 @@ export const EmulatorsTab: React.FC = () => {
                       </span>
                     )}
                   </div>
-
                   <div className="mt-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                    {ready
-                      ? emu.executablePath
-                      : "No executable configured yet"}
+                    {ready ? emu.executablePath : "No executable configured yet"}
                   </div>
                   <div className="mt-0.5 font-mono text-[10px] text-slate-400 dark:text-slate-500">
                     Args:{" "}
@@ -141,17 +120,11 @@ export const EmulatorsTab: React.FC = () => {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    variant="subtle"
-                    onClick={() => void handleQuickLocateEmulator(emu)}
-                  >
+                  <Button variant="subtle" onClick={() => void handleQuickLocate(emu)}>
                     <XeroFolderIcon className="h-3.5 w-3.5" />
                     Set .exe
                   </Button>
-                  <Button
-                    onClick={() => startEditEmulator(emu)}
-                    className="px-3.5 py-1.5 text-xs font-semibold"
-                  >
+                  <Button onClick={() => startEdit(emu)} className="px-3.5 py-1.5 text-xs font-semibold">
                     Edit
                   </Button>
                   <Button
@@ -168,21 +141,15 @@ export const EmulatorsTab: React.FC = () => {
         </div>
       </div>
 
-      {/* ---- Create / edit form --------------------------------------------- */}
-      <form
-        onSubmit={handleSaveEmulatorForm}
-        className={cn(SURFACE_CLASS, "space-y-4 p-5")}
-      >
+      <form onSubmit={handleSubmit} className={cn(SURFACE_CLASS, "space-y-4 p-5")}>
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            {editingEmu
-              ? `Edit Profile: ${editingEmu.name}`
-              : "Add Custom Emulator Profile"}
+            {editingId ? `Edit Profile: ${form.name}` : "Add Custom Emulator Profile"}
           </h4>
-          {editingEmu && (
+          {editingId && (
             <button
               type="button"
-              onClick={resetEmulatorForm}
+              onClick={resetForm}
               className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             >
               Cancel Edit
@@ -191,41 +158,31 @@ export const EmulatorsTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              Emulator Name *
-            </label>
+          <FieldGroup label="Emulator Name *">
             <TextInput
               required
-              value={emuName}
-              onChange={(e) => setEmuName(e.target.value)}
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               placeholder="e.g. DuckStation, Ryujinx"
               className="mt-1 w-full px-3 py-2 text-slate-800 dark:text-slate-100"
             />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              Platform Tag *
-            </label>
+          </FieldGroup>
+          <FieldGroup label="Platform Tag *">
             <TextInput
               required
-              value={emuPlatform}
-              onChange={(e) => setEmuPlatform(e.target.value)}
+              value={form.platform}
+              onChange={(e) => setForm((p) => ({ ...p, platform: e.target.value }))}
               placeholder="e.g. PlayStation, Switch"
               className="mt-1 w-full px-3 py-2 text-slate-800 dark:text-slate-100"
             />
-          </div>
+          </FieldGroup>
         </div>
 
-        <div>
-          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            Emulator Executable (.exe) Path
-          </label>
+        <FieldGroup label="Emulator Executable (.exe) Path">
           <div className="mt-1 flex gap-2">
             <TextInput
-              value={emuExePath}
-              onChange={(e) => setEmuExePath(e.target.value)}
+              value={form.executablePath}
+              onChange={(e) => setForm((p) => ({ ...p, executablePath: e.target.value }))}
               placeholder="C:\Emulators\PCSX2\pcsx2-qt.exe"
               className="flex-1 px-3 py-2 font-mono text-slate-800 dark:text-slate-100"
             />
@@ -233,7 +190,7 @@ export const EmulatorsTab: React.FC = () => {
               type="button"
               onClick={async () => {
                 const exe = await pickEmulatorExecutable();
-                if (exe) setEmuExePath(exe);
+                if (exe) setForm((p) => ({ ...p, executablePath: exe }));
               }}
               className="xero-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold"
             >
@@ -241,42 +198,31 @@ export const EmulatorsTab: React.FC = () => {
               Browse
             </button>
           </div>
-        </div>
+        </FieldGroup>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              CLI Argument Template (use {"{rom}"} placeholder)
-            </label>
+          <FieldGroup label="CLI Argument Template (use {rom} placeholder)">
             <TextInput
-              value={emuArgs}
-              onChange={(e) => setEmuArgs(e.target.value)}
+              value={form.argsTemplate}
+              onChange={(e) => setForm((p) => ({ ...p, argsTemplate: e.target.value }))}
               placeholder='-batch -fullscreen "{rom}"'
               className="mt-1 w-full px-3 py-2 font-mono text-xero-accent-text dark:text-xero-accent-text-dark"
             />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
-              Supported File Extensions
-            </label>
+          </FieldGroup>
+          <FieldGroup label="Supported File Extensions">
             <TextInput
-              value={emuExts}
-              onChange={(e) => setEmuExts(e.target.value)}
+              value={form.extensions}
+              onChange={(e) => setForm((p) => ({ ...p, extensions: e.target.value }))}
               placeholder=".iso,.chd,.cue,.bin"
               className="mt-1 w-full px-3 py-2 font-mono text-slate-700 dark:text-slate-200"
             />
-          </div>
+          </FieldGroup>
         </div>
 
         <div className="flex justify-end">
-          <Button
-            type="submit"
-            variant="primary"
-            className="inline-flex items-center gap-2 px-4 py-2"
-          >
+          <Button type="submit" variant="primary" className="inline-flex items-center gap-2 px-4 py-2">
             <XeroSaveIcon className="h-3.5 w-3.5" />
-            <span>{editingEmu ? "Update Emulator" : "Save Emulator"}</span>
+            <span>{editingId ? "Update Emulator" : "Save Emulator"}</span>
           </Button>
         </div>
       </form>

@@ -15,6 +15,7 @@ export const TitleBar: React.FC = () => {
   const isFullscreen = useLibraryStore((s) => s.isFullscreen);
   const setIsFullscreen = useLibraryStore((s) => s.setIsFullscreen);
   const lastInputDevice = useLibraryStore((s) => s.lastInputDevice);
+  const dashboardStyle = useLibraryStore((s) => s.dashboardStyle);
   const [hoverReveal, setHoverReveal] = useState(false);
 
   // Hide the bar in fullscreen unless the user is on keyboard or hovering.
@@ -38,7 +39,13 @@ export const TitleBar: React.FC = () => {
       />
 
       {/* Windows-style caption controls (minimize / maximize / fullscreen / close). */}
-      <div className="flex h-8 items-center rounded-bl-lg border-b border-l border-slate-900/[0.08] bg-[#eceef2] dark:border-white/[0.08] dark:bg-[#181c24]">
+      <div
+        className={`flex h-8 items-center rounded-bl-lg border-b border-l ${
+          dashboardStyle === "aurora"
+            ? "border-white/[0.10] bg-[#121420]/75 text-slate-300"
+            : "border-slate-900/[0.08] bg-[#eceef2] dark:border-white/[0.08] dark:bg-[#181c24]"
+        }`}
+      >
         <button
           type="button"
           onClick={() => void windowControls.minimize()}

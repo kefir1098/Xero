@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::cover_finder::normalize_search_title;
-
-use super::http::safe_get_text;
+use crate::cover_finder::{normalize_search_title, safe_get_text};
 
 /// Metadata parsed from a local emulator configuration file (`steam_emu.ini`,
 /// `codex.cfg`, `rune.ini`, etc.).

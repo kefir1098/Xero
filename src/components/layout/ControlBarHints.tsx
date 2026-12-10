@@ -93,6 +93,9 @@ export const ControlBarHints: React.FC = () => {
   const setSearchQuery = useLibraryStore((s) => s.setSearchQuery);
   const games = useLibraryStore((s) => s.games);
   const openAddGameModal = useLibraryStore((s) => s.openAddGameModal);
+  const dashboardStyle = useLibraryStore((s) => s.dashboardStyle);
+  const viewMode = useLibraryStore((s) => s.viewMode);
+  const toggleViewMode = useLibraryStore((s) => s.toggleViewMode);
 
   const focused = getFocusedGame();
   const isPS = lastInputDevice === "playstation";
@@ -104,113 +107,108 @@ export const ControlBarHints: React.FC = () => {
     else if (!focused && activeTabId !== "all") setActiveTab("all");
   };
 
-  const emptyHints: ControlHint[] = (() => {
-    const backHint: ControlHint = {
-      slot: "back",
-      label: "Back",
-      shortcutTip:
-        searchQuery.trim().length > 0
-          ? "Clear Search (Esc / B)"
-          : "Show All Games (Esc / B)",
-      onClick: handleBack,
-    };
-
-    if (searchQuery.trim().length > 0) {
-      return [
-        {
-          slot: "confirm",
-          label: "Clear Search",
-          shortcutTip: "Clear Search (Enter / A)",
-          onClick: () => setSearchQuery(""),
-        },
-        backHint,
-      ];
-    }
-
-    if (activeTabId === "emulators") {
-      return [
-        {
-          slot: "confirm",
-          label: "Scan ROM Folder",
-          shortcutTip: "Open Watched Folders Settings (Enter / A)",
-          onClick: () => openSettingsModal("folders"),
-        },
-        backHint,
-      ];
-    }
-
-    if (games.length === 0) {
-      return [
-        {
-          slot: "confirm",
-          label: "Add Game",
-          shortcutTip: "Add a Game (Enter / A)",
-          onClick: () => openAddGameModal(),
-        },
-        backHint,
-      ];
-    }
-
-    return [
-      {
-        slot: "confirm",
-        label: "Show All Games",
-        shortcutTip: "Show All Games (Enter / A)",
-        onClick: () => setActiveTab("all"),
-      },
-      backHint,
-    ];
-  })();
+  const backHint: ControlHint = {
+    slot: "back",
+    label: "Back",
+    shortcutTip: searchQuery.trim() ? "Clear Search (Esc / B)" : "Show All Games (Esc / B)",
+    onClick: handleBack,
+  };
 
   const hints: ControlHint[] =
     activeTabId === "achievements"
       ? [
-          {
-            slot: "confirm",
-            label: "Select",
-            shortcutTip: "Select / Confirm (Enter / A)",
-          },
-          {
-            slot: "back",
-            label: "Back",
-            shortcutTip: "Return to Shelf (Esc / B)",
-            onClick: () => setActiveTab("all"),
-          },
-          {
-            slot: "details",
-            label: "Settings",
-            shortcutTip: "Console & Watcher Settings",
-            onClick: () => openSettingsModal("preferences"),
-          },
+          { slot: "confirm", label: "Select", shortcutTip: "Select / Confirm (Enter / A)" },
+          { slot: "back", label: "Back", shortcutTip: "Return to Shelf (Esc / B)", onClick: () => setActiveTab("all") },
+          { slot: "details", label: "Settings", shortcutTip: "Console & Watcher Settings", onClick: () => openSettingsModal("preferences") },
         ]
-      : !focused
-        ? emptyHints
+      : focused
+        ? [
+            { slot: "confirm", label: "Launch", shortcutTip: "Enter / A", onClick: () => void triggerLaunchWithEffect(focused.id) },
+            { slot: "back", label: "Back", shortcutTip: "Esc / B", onClick: handleBack },
+            { slot: "favorite", label: "Favorite", shortcutTip: "F / X", onClick: () => void toggleFavorite(focused.id) },
+            { slot: "details", label: "Details", shortcutTip: "I / Y", onClick: toggleDetailsDrawer },
+          ]
         : [
-            {
-              slot: "confirm",
-              label: "Launch",
-              shortcutTip: "Enter / A",
-              onClick: () => void triggerLaunchWithEffect(focused.id),
-            },
-            {
-              slot: "back",
-              label: "Back",
-              shortcutTip: "Esc / B",
-              onClick: handleBack,
-            },
-            {
-              slot: "favorite",
-              label: "Favorite",
-              shortcutTip: "F / X",
-              onClick: () => void toggleFavorite(focused.id),
-            },
-            {
-              slot: "details",
-              label: "Details",
-              shortcutTip: "I / Y",
-              onClick: toggleDetailsDrawer,
-            },
+            searchQuery.trim()
+              ? { slot: "confirm", label: "Clear Search", shortcutTip: "Clear Search (Enter / A)", onClick: () => setSearchQuery("") }
+              : activeTabId === "emulators"
+                ? { slot: "confirm", label: "Scan ROM Folder", shortcutTip: "Open Watched Folders Settings (Enter / A)", onClick: () => openSettingsModal("folders") }
+                : games.length === 0
+                  ? { slot: "confirm", label: "Add Game", shortcutTip: "Add a Game (Enter / A)", onClick: () => openAddGameModal() }
+                  : { slot: "confirm", label: "Show All Games", shortcutTip: "Show All Games (Enter / A)", onClick: () => setActiveTab("all") },
+            backHint,
           ];
+
+  if (dashboardStyle === "aurora") {
+    const canToggleView = activeTabId !== "achievements" && Boolean(focused) && !isDetailsOpen && !searchQuery;
+    const auroraHints: Array<{
+      label: string;
+      shortcutTip: string;
+      slot?: ButtonSlot;
+      arrow?: "left" | "right";
+      onClick?: () => void;
+    }> =
+      activeTabId === "achievements"
+        ? [
+            { slot: "confirm", label: "Select", shortcutTip: "Select / Confirm (Enter / A)" },
+            { slot: "back", label: "Back", shortcutTip: "Return to Shelf (Esc / B)", onClick: () => setActiveTab("all") },
+            { arrow: "left", label: "Library", shortcutTip: "Return to Library", onClick: () => setActiveTab("all") },
+            { arrow: "right", label: "Settings", shortcutTip: "Console & Appearance Settings", onClick: () => openSettingsModal("preferences") },
+          ]
+        : [
+            focused
+              ? { slot: "confirm", label: "Launch", shortcutTip: "Launch Game (Enter / A)", onClick: () => void triggerLaunchWithEffect(focused.id) }
+              : hints[0],
+            canToggleView
+              ? {
+                  slot: "back",
+                  label: viewMode === "carousel" ? "View" : "Coverflow",
+                  shortcutTip: "Toggle Coverflow / Grid View (V)",
+                  onClick: toggleViewMode,
+                }
+              : backHint,
+            ...(focused
+              ? [
+                  { slot: "favorite" as const, label: "Favorite", shortcutTip: "Toggle Favorite (F / X)", onClick: () => void toggleFavorite(focused.id) },
+                  { slot: "details" as const, label: "Details", shortcutTip: "Game Details (I / Y)", onClick: toggleDetailsDrawer },
+                ]
+              : []),
+            { arrow: "left", label: "Achievements", shortcutTip: "Achievements Hub", onClick: () => setActiveTab("achievements") },
+            { arrow: "right", label: "Settings", shortcutTip: "Console & Appearance Settings", onClick: () => openSettingsModal("preferences") },
+          ];
+
+    return (
+      <footer className="relative z-30 flex w-full shrink-0 items-center justify-evenly border-t border-white/[0.10] bg-[#141620]/88 px-6 py-2.5 md:justify-center md:gap-14">
+        {auroraHints.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            title={item.shortcutTip}
+            className="group flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-white/85 transition-colors hover:text-white"
+          >
+            {item.slot ? (
+              <ControllerButtonCap slot={item.slot} isPS={isPS} />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-[22px] w-[22px] items-center justify-center rounded-full border border-white/55 bg-[#1a1d2a] text-white/90"
+              >
+                <svg viewBox="0 0 12 12" fill="currentColor" className="h-2.5 w-2.5">
+                  {item.arrow === "left" ? (
+                    <polygon points="8.5,2.2 3,6 8.5,9.8" />
+                  ) : (
+                    <polygon points="3.5,2.2 9,6 3.5,9.8" />
+                  )}
+                </svg>
+              </span>
+            )}
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </footer>
+    );
+  }
 
   return (
     <footer className="relative z-30 flex shrink-0 items-center justify-center gap-8 pb-5 pt-1 md:gap-10">

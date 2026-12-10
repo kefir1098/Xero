@@ -189,56 +189,25 @@ export const CoverCard: React.FC<CoverCardProps> = ({
         </div>
       </div>
 
-      {/* 2. BACK-HALF POLYCARBONATE WALLS (z ∈ [-8px, -2px], depth 6px centered at z = -5px) */}
+      {/* 2. BACK-HALF POLYCARBONATE WALLS (z ∈ [-8px, -2px]) */}
+      {[
+        { style: { height: "6px", top: "-3px", left: 0, right: "4px", transform: "translateZ(-5px) rotateX(90deg)" }, cls: "bg-gradient-to-b from-[#343c4b] to-[#202632]" },
+        { style: { height: "6px", bottom: "-3px", left: 0, right: "4px", transform: "translateZ(-5px) rotateX(-90deg)" }, cls: "bg-gradient-to-b from-[#1e232e] to-[#13171f]" },
+      ].map((wall, idx) => (
+        <div key={idx} aria-hidden style={wall.style} className={`xero-crisp-3d pointer-events-none absolute ${wall.cls}`} />
+      ))}
       <div
         aria-hidden
-        style={{
-          height: "6px",
-          top: "-3px",
-          left: 0,
-          right: "4px",
-          transform: "translateZ(-5px) rotateX(90deg)",
-        }}
-        className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#343c4b] to-[#202632]"
-      />
-      <div
-        aria-hidden
-        style={{
-          height: "6px",
-          bottom: "-3px",
-          left: 0,
-          right: "4px",
-          transform: "translateZ(-5px) rotateX(-90deg)",
-        }}
-        className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#1e232e] to-[#13171f]"
-      />
-      {/* Back-half right opening rim + rear thumb-notch recess */}
-      <div
-        aria-hidden
-        style={{
-          width: "6px",
-          right: "-3px",
-          top: "4px",
-          bottom: "4px",
-          transform: "translateZ(-5px) rotateY(90deg)",
-        }}
+        style={{ width: "6px", right: "-3px", top: "4px", bottom: "4px", transform: "translateZ(-5px) rotateY(90deg)" }}
         className="xero-crisp-3d pointer-events-none absolute overflow-hidden bg-gradient-to-r from-[#232935] to-[#161a23]"
       >
         <div className="absolute inset-x-0 top-1/2 h-14 -translate-y-1/2 border-y border-white/12 bg-gradient-to-b from-black/55 via-black/75 to-black/55" />
       </div>
 
-      {/* 2b. RECESSED CENTER OPENING SEAM WALL (prevents light leak when box is closed) */}
+      {/* 2b. RECESSED CENTER OPENING SEAM WALL */}
       <div
         aria-hidden
-        style={{
-          width: "4px",
-          right: "-1px",
-          top: "5px",
-          bottom: "5px",
-          transform: "translateZ(-0.5px) rotateY(90deg)",
-          opacity: showDisc ? 0 : 1,
-          transition: "opacity 220ms ease",
-        }}
+        style={{ width: "4px", right: "-1px", top: "5px", bottom: "5px", transform: "translateZ(-0.5px) rotateY(90deg)", opacity: showDisc ? 0 : 1, transition: "opacity 220ms ease" }}
         className="xero-crisp-3d pointer-events-none absolute overflow-hidden bg-[#07090e]"
       >
         <div className="absolute inset-x-0 top-1/2 h-14 -translate-y-1/2 bg-black/80" />
@@ -293,7 +262,6 @@ export const CoverCard: React.FC<CoverCardProps> = ({
 
             <g mask={`url(#disc-hole-${svgUid})`}>
               <circle cx="100" cy="100" r="97" fill="#1e2430" />
-
               {coverUrl && (
                 <image
                   href={coverUrl}
@@ -305,56 +273,17 @@ export const CoverCard: React.FC<CoverCardProps> = ({
                   clipPath={`url(#disc-outer-${svgUid})`}
                 />
               )}
-
-              <circle
-                cx="100"
-                cy="100"
-                r="97"
-                fill={`url(#disc-sheen-${svgUid})`}
-              />
-
-              <circle
-                cx="100"
-                cy="100"
-                r="34"
-                fill="rgba(241, 245, 249, 0.34)"
-                stroke="rgba(255, 255, 255, 0.72)"
-                strokeWidth="1.5"
-              />
-              <circle
-                cx="100"
-                cy="100"
-                r="25"
-                fill="rgba(226, 232, 240, 0.45)"
-                stroke="rgba(100, 116, 139, 0.45)"
-                strokeWidth="1"
-              />
+              <circle cx="100" cy="100" r="97" fill={`url(#disc-sheen-${svgUid})`} />
+              <circle cx="100" cy="100" r="34" fill="rgba(241, 245, 249, 0.34)" stroke="rgba(255, 255, 255, 0.72)" strokeWidth="1.5" />
+              <circle cx="100" cy="100" r="25" fill="rgba(226, 232, 240, 0.45)" stroke="rgba(100, 116, 139, 0.45)" strokeWidth="1" />
             </g>
-
-            <circle
-              cx="100"
-              cy="100"
-              r="97"
-              fill="none"
-              stroke="rgba(255, 255, 255, 0.92)"
-              strokeWidth="2.5"
-            />
-            <circle
-              cx="100"
-              cy="100"
-              r="94"
-              fill="none"
-              stroke="rgba(15, 23, 42, 0.22)"
-              strokeWidth="1"
-            />
-            <circle
-              cx="100"
-              cy="100"
-              r="21"
-              fill="none"
-              stroke="rgba(255, 255, 255, 0.8)"
-              strokeWidth="1.4"
-            />
+            {[
+              { r: 97, stroke: "rgba(255, 255, 255, 0.92)", sw: 2.5 },
+              { r: 94, stroke: "rgba(15, 23, 42, 0.22)", sw: 1 },
+              { r: 21, stroke: "rgba(255, 255, 255, 0.8)", sw: 1.4 },
+            ].map((ring) => (
+              <circle key={ring.r} cx="100" cy="100" r={ring.r} fill="none" stroke={ring.stroke} strokeWidth={ring.sw} />
+            ))}
           </svg>
         </div>
       </div>
@@ -406,30 +335,13 @@ export const CoverCard: React.FC<CoverCardProps> = ({
         }}
         className="aurora-preserve-3d relative h-full w-full"
       >
-        {/* Front-half top lip */}
-        <div
-          aria-hidden
-          style={{
-            height: "7px",
-            top: "-3.5px",
-            left: 0,
-            right: "4px",
-            transform: "translateZ(-3.5px) rotateX(90deg)",
-          }}
-          className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#3b4454] to-[#272e3b]"
-        />
-        {/* Front-half bottom lip */}
-        <div
-          aria-hidden
-          style={{
-            height: "7px",
-            bottom: "-3.5px",
-            left: 0,
-            right: "4px",
-            transform: "translateZ(-3.5px) rotateX(-90deg)",
-          }}
-          className="xero-crisp-3d pointer-events-none absolute bg-gradient-to-b from-[#202632] to-[#161a23]"
-        />
+        {/* Front-half top & bottom lips */}
+        {[
+          { style: { height: "7px", top: "-3.5px", left: 0, right: "4px", transform: "translateZ(-3.5px) rotateX(90deg)" }, cls: "bg-gradient-to-b from-[#3b4454] to-[#272e3b]" },
+          { style: { height: "7px", bottom: "-3.5px", left: 0, right: "4px", transform: "translateZ(-3.5px) rotateX(-90deg)" }, cls: "bg-gradient-to-b from-[#202632] to-[#161a23]" },
+        ].map((lip, idx) => (
+          <div key={idx} aria-hidden style={lip.style} className={`xero-crisp-3d pointer-events-none absolute ${lip.cls}`} />
+        ))}
         {/* Front-half right opening rim + front thumb-notch recess */}
         <div
           aria-hidden

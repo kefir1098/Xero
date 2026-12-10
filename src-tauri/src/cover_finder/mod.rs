@@ -18,7 +18,7 @@ mod validation;
 
 use std::path::Path;
 
-use http::build_http_agent;
+pub(crate) use http::{build_http_agent, safe_get_text};
 use local::check_local_folder_artwork;
 use providers::{
     search_gog_artwork, search_libretro_boxart, search_steam_artwork, search_wikipedia_boxart,

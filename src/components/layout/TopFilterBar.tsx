@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import {
   XeroClockIcon,
   XeroCloseIcon,
@@ -14,7 +15,7 @@ import {
 } from "@/components/ui";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type { SortBy } from "@/types/models";
-import { XeroLogo } from "./XeroLogo";
+import { XeroLogo, XeroMark } from "./XeroLogo";
 
 interface TopFilterBarProps {
   /** Shared with `useInputManager` so Ctrl+F / `/` can focus the search box. */
@@ -35,8 +36,10 @@ function formatClockTime(date: Date): string {
  * add/scan shortcuts, settings, and the live clock.
  */
 export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) => {
-  useLibraryStore((s) => s.games);
+  const games = useLibraryStore((s) => s.games);
   useLibraryStore((s) => s.categories);
+  const dashboardStyle = useLibraryStore((s) => s.dashboardStyle);
+  const isFullscreen = useLibraryStore((s) => s.isFullscreen);
 
   const activeTabId = useLibraryStore((s) => s.activeTabId);
   const setActiveTab = useLibraryStore((s) => s.setActiveTab);
@@ -58,6 +61,17 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
 
   const [clockText, setClockText] = useState(() => formatClockTime(new Date()));
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!filterMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!filterMenuRef.current?.contains(e.target as Node)) setFilterMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [filterMenuOpen]);
 
   // Refresh the clock every 15s; it only displays hours and minutes.
   useEffect(() => {
@@ -116,6 +130,189 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
       void runLibraryScan(null);
     }
   };
+
+  if (dashboardStyle === "aurora") {
+    const totalUnlocked = games.reduce((sum, g) => sum + (g.achievementsUnlocked || 0), 0);
+    const totalPossible = games.reduce((sum, g) => sum + (g.achievementsTotal || 0), 0);
+    const activeTabLabel =
+      activeTabId === "all"
+        ? "Show All"
+        : tabs.find((t) => t.id === activeTabId)?.label ?? "Show All";
+
+    return (
+      <header
+        className={`relative z-30 flex h-[68px] shrink-0 items-center justify-between px-7 pt-5 ${
+          isFullscreen ? "" : "pr-44"
+        }`}
+      >
+        {/* Left: compact badge + console title & achievement counter */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTabId !== "all") setActiveTab("all");
+              if (searchQuery) setSearchQuery("");
+            }}
+            title="Home (Show All)"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-white/15 bg-[#121420]/75 transition hover:border-white/35"
+          >
+            <XeroMark className="h-7 w-7" />
+          </button>
+          <div className="leading-tight">
+            <div className="text-sm font-semibold tracking-wide text-white/95">XERO</div>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveTab(activeTabId === "achievements" ? "all" : "achievements")
+              }
+              title="Open Achievements"
+              className="mt-0.5 flex cursor-pointer items-center gap-1.5 text-xs font-medium tabular-nums text-white/75 transition hover:text-white"
+            >
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-white/55 text-[8.5px] font-bold text-white/85">
+                G
+              </span>
+              <span>
+                {totalPossible > 0
+                  ? `${totalUnlocked} / ${totalPossible}`
+                  : `${games.length} Games`}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right: subtle hover utilities + Show All filter selector */}
+        <div className="flex items-center gap-3">
+          {activeTabId !== "achievements" && (
+            <div className="flex items-center gap-1 opacity-55 transition-opacity hover:opacity-100 focus-within:opacity-100">
+              <div
+                className={`relative flex items-center transition-all duration-200 ${
+                  searchExpanded ? "w-40" : "w-7"
+                }`}
+              >
+                {searchExpanded ? (
+                  <>
+                    <XeroSearchIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onBlur={() => {
+                        if (!searchQuery) setSearchExpanded(false);
+                      }}
+                      placeholder="Search..."
+                      className="h-7 w-full rounded-[6px] border border-white/15 bg-[#121420]/85 pl-8 pr-6 text-xs text-white placeholder-slate-400 focus:border-xero-accent focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setSearchExpanded(false);
+                      }}
+                      className="absolute right-1.5 text-slate-400 hover:text-white"
+                      title="Close Search"
+                    >
+                      <XeroCloseIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      tabIndex={-1}
+                      onFocus={() => setSearchExpanded(true)}
+                      className="sr-only"
+                      readOnly
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchExpanded(true);
+                        window.setTimeout(() => searchInputRef.current?.focus(), 20);
+                      }}
+                      className="xero-btn-ghost flex h-7 w-7 items-center justify-center text-white/80 hover:text-white"
+                      title="Search Library (/ or Ctrl+F)"
+                    >
+                      <XeroSearchIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleViewMode}
+                className="xero-btn-ghost flex h-7 w-7 items-center justify-center text-white/80 hover:text-white"
+                title={viewMode === "carousel" ? "Switch to Clean Grid View (V)" : "Switch to Coverflow (V)"}
+              >
+                {viewMode === "carousel" ? (
+                  <XeroGridIcon className="h-3.5 w-3.5" />
+                ) : (
+                  <XeroShelfIcon className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openAddGameModal()}
+                className="xero-btn-ghost flex h-7 w-7 items-center justify-center text-white/80 hover:text-xero-accent"
+                title="Add Game or ROM"
+              >
+                <XeroPlusIcon className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleScanClick}
+                disabled={isScanning}
+                className="xero-btn-ghost flex h-7 w-7 items-center justify-center text-white/80 hover:text-white disabled:opacity-40"
+                title="Scan Watched Folders"
+              >
+                <XeroSyncIcon className={`h-3.5 w-3.5 ${isScanning ? "animate-spin text-xero-accent" : ""}`} />
+              </button>
+            </div>
+          )}
+
+          <div ref={filterMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setFilterMenuOpen((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-[15px] font-normal tracking-wide text-white/90 transition hover:bg-white/[0.08] hover:text-white"
+            >
+              <span>{activeTabLabel}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-white/60" />
+            </button>
+            {filterMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-44 rounded-[6px] border border-white/15 bg-[#151726] py-1 shadow-[0_14px_32px_rgba(0,0,0,0.65)]">
+                {tabs.map((tab) => {
+                  const active = tab.id === activeTabId;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        setFilterMenuOpen(false);
+                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between px-3 py-1.5 text-left text-xs font-medium transition ${
+                        active
+                          ? "bg-xero-accent/20 text-white"
+                          : "text-white/75 hover:bg-white/[0.07] hover:text-white"
+                      }`}
+                    >
+                      <span>{tab.id === "all" ? "Show All" : tab.label}</span>
+                      <span className="text-[10px] tabular-nums text-white/45">{tab.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="relative z-30 flex h-[72px] shrink-0 items-center justify-between px-8 pt-3 md:px-12">
@@ -257,11 +454,19 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
                   aria-label="Sort library"
                   className="xero-btn-ghost h-7 cursor-pointer appearance-none pl-6.5 pr-2.5 text-[11px] font-semibold text-[#555d6b] hover:text-slate-900 focus:outline-none dark:text-[#a2aab9] dark:hover:text-white"
                 >
-                  <option value="title-asc" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">A–Z</option>
-                  <option value="title-desc" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Z–A</option>
-                  <option value="last-played" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Recent</option>
-                  <option value="recently-added" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Added</option>
-                  <option value="most-played" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Playtime</option>
+                  {(
+                    [
+                      ["title-asc", "A–Z"],
+                      ["title-desc", "Z–A"],
+                      ["last-played", "Recent"],
+                      ["recently-added", "Added"],
+                      ["most-played", "Playtime"],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <option key={val} value={val} className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </div>
 

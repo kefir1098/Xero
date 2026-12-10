@@ -1,26 +1,11 @@
-//! Achievement discovery and parsing for local/Steam PC games.
-//!
-//! Split into focused submodules:
-//!
-//! - `steam`     — Steam install detection and local `userdata` cache lookups
-//! - `parsers`   — JSON / INI / CSV / TXT and Steam HTML parsers
-//! - `discovery` — orchestrates local-file and Steam lookups for a library game
-//! - `http`      — hardened HTTPS agent and redirect-checked GET helper
-//!
-//! Public items are re-exported here so callers keep using `crate::achievements::…`.
+//! Achievement discovery, Steam install lookup, and file-import parsing.
 
 mod discovery;
-mod http;
 mod parsers;
 mod steam;
 
-pub use discovery::{discover_local_achievement_file, fetch_achievements_for_game};
-pub(crate) use http::build_http_agent;
-pub use parsers::{
-    load_achievements_from_file, parse_achievement_file_for_import,
-    parse_achievements_csv_or_txt, parse_achievements_ini, parse_achievements_json,
-    parse_steam_achievements_html, parse_watched_file_unlocks, ParsedImportFile,
-};
+pub use discovery::discover_local_achievement_file;
+pub use parsers::{parse_achievement_file_for_import, ParsedImportFile};
 pub(crate) use steam::{
     find_local_steam_cache_file, find_steam_root_from_path, lookup_steam_appid_by_title,
     read_local_steam_unlocked_titles,

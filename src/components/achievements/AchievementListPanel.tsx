@@ -170,11 +170,19 @@ export const AchievementListPanel: React.FC<AchievementListPanelProps> = ({
               aria-label="Sort achievements"
               className="h-7 cursor-pointer appearance-none rounded-[6px] border border-transparent bg-slate-900/[0.045] pl-7 pr-2.5 text-[11px] font-semibold text-slate-600 focus:border-xero-accent focus:bg-white focus:outline-none dark:bg-white/[0.04] dark:text-slate-300 dark:focus:bg-[#14171e]"
             >
-              <option value="default" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Default</option>
-              <option value="unlocked-first" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Unlocked First</option>
-              <option value="rarest" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Rarest First</option>
-              <option value="common" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">Most Common</option>
-              <option value="title-asc" className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">A–Z</option>
+              {(
+                [
+                  ["default", "Default"],
+                  ["unlocked-first", "Unlocked First"],
+                  ["rarest", "Rarest First"],
+                  ["common", "Most Common"],
+                  ["title-asc", "A–Z"],
+                ] as const
+              ).map(([val, text]) => (
+                <option key={val} value={val} className="bg-white text-slate-800 dark:bg-[#181c24] dark:text-slate-100">
+                  {text}
+                </option>
+              ))}
             </select>
           </div>
 
