@@ -68,15 +68,24 @@ export const FocusedGameHud: React.FC<FocusedGameHudProps> = ({
           )}
         </div>
 
-        {/* Inline Metadata Row ('PC · 14 HRS PLAYED') */}
+        {/* Inline Metadata Row (omits noisy UNPLAYED text on 0-playtime entries) */}
         <div
           className={`flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold tracking-[0.12em] uppercase text-[#5c6475] dark:text-[#96a0b3] ${
-            compact ? "mt-1.5" : "mt-4"
+            compact ? "mt-1.5" : "mt-2"
           }`}
         >
           <span className="text-[#2f3542] dark:text-[#d5dae6]">{platformLabel}</span>
-          <span>·</span>
-          <span>{formatPlaytime(game.playtimeSeconds)}</span>
+          {game.playtimeSeconds > 0 ? (
+            <>
+              <span>·</span>
+              <span>{formatPlaytime(game.playtimeSeconds)}</span>
+            </>
+          ) : game.releaseYear ? (
+            <>
+              <span>·</span>
+              <span>{game.releaseYear}</span>
+            </>
+          ) : null}
           {game.lastPlayed && !compact && (
             <>
               <span className="text-slate-300 dark:text-slate-600">·</span>
@@ -112,7 +121,7 @@ export const FocusedGameHud: React.FC<FocusedGameHudProps> = ({
         className={`xero-btn-primary inline-flex cursor-pointer items-center justify-center gap-2.5 font-extrabold tracking-[0.16em] uppercase text-xero-accent-fg disabled:opacity-80 ${
           compact
             ? "mt-2.5 h-9 px-7 text-[11px]"
-            : "mt-4 h-11 px-10 text-[12px]"
+            : "mt-4 h-10 px-8 text-[11.5px]"
         }`}
       >
         {isStarting ? (

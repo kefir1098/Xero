@@ -63,7 +63,13 @@ export const CleanGridView: React.FC<CleanGridViewProps> = ({ games }) => {
   return (
     <div
       onClick={() => closeContextMenu()}
-      className="relative z-20 flex-1 overflow-y-auto px-10 py-5"
+      style={{
+        WebkitMaskImage:
+          "linear-gradient(to bottom, transparent 0%, black 18px, black calc(100% - 28px), transparent 100%)",
+        maskImage:
+          "linear-gradient(to bottom, transparent 0%, black 18px, black calc(100% - 28px), transparent 100%)",
+      }}
+      className="relative z-20 flex-1 overflow-y-auto overflow-x-clip px-10 pt-5 pb-10"
     >
       <div
         ref={gridRef}

@@ -79,7 +79,7 @@ pub fn run() {
             // Pre-warm the achievement toast WebView2 overlay in the background.
             let prewarm_handle = app.handle().clone();
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(1200));
+                std::thread::sleep(Duration::from_millis(250));
                 crate::watcher::prewarm_toast_window(&prewarm_handle);
             });
 

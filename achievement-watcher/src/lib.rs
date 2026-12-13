@@ -76,6 +76,21 @@ impl AchievementWatcher {
         }
     }
 
+    /// Registers a watch target discovered while a game is already running.
+    ///
+    /// Pre-initializes an empty baseline if the target wasn't tracked yet so
+    /// even an achievement file created mid-session with an immediate unlock
+    /// fires `AchievementUnlocked` right away instead of being absorbed as a
+    /// silent baseline.
+    pub fn add_live_watch_path(&self, target: WatchTarget) {
+        let (lock, cv) = &**self.runtime.shared();
+        if let Ok(mut guard) = lock.lock() {
+            guard.ensure_empty_baseline(&target.id);
+            guard.targets.insert(target.id.clone(), target);
+            cv.notify_all();
+        }
+    }
+
     /// Removes a watch target and clears its cached diff state.
     pub fn remove_watch_path(&self, target_id: &str) {
         self.runtime.clear_target_state(target_id);
@@ -388,6 +403,157 @@ mod tests {
         let captured = unlocked_apis.lock().unwrap().clone();
         assert_eq!(captured, vec!["ACH_FIRST".to_string()]);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn zero_debounce_detects_in_place_same_len_edit_immediately() {
+        let dir = std::env::temp_dir().join(format!(
+            "aw_inplace_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("achievements.ini");
+
+        let locked_ini = "[ACH_ONE]\r\nAchieved=0\r\n[ACH_TWO]\r\nAchieved=0\r\n";
+        let unlocked_ini = "[ACH_ONE]\r\nAchieved=1\r\n[ACH_TWO]\r\nAchieved=0\r\n";
+        assert_eq!(locked_ini.len(), unlocked_ini.len());
+        fs::write(&file, locked_ini).unwrap();
+
+        let watcher = AchievementWatcher::new(WatcherConfig {
+            mode: WatcherMode::AlwaysOn,
+            debounce_ms: 0,
+            poll_interval_ms: 30,
+            queue_interval_ms: 10,
+            ..Default::default()
+        });
+
+        let unlocked_apis: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let apis_ref = Arc::clone(&unlocked_apis);
+        watcher.on_event(move |ev| {
+            if let WatcherEvent::AchievementUnlocked(u) = ev {
+                apis_ref.lock().unwrap().push(u.api_name);
+            }
+        });
+
+        watcher.add_watch_path(WatchTarget {
+            id: "inplace-1".to_string(),
+            game_title: "Inplace Game".to_string(),
+            steam_app_id: None,
+            path: file.clone(),
+        });
+        watcher.start();
+
+        std::thread::sleep(Duration::from_millis(80));
+        assert!(unlocked_apis.lock().unwrap().is_empty());
+
+        fs::write(&file, unlocked_ini).unwrap();
+        std::thread::sleep(Duration::from_millis(140));
+        watcher.stop();
+
+        assert_eq!(*unlocked_apis.lock().unwrap(), vec!["ACH_ONE".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn continuous_writes_do_not_starve_debounce() {
+        let dir = std::env::temp_dir().join(format!(
+            "aw_nostarve_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("achievements.json");
+
+        fs::write(&file, r#"[{"name":"ACH_A","earned":false,"counter":0}]"#).unwrap();
+
+        let watcher = AchievementWatcher::new(WatcherConfig {
+            mode: WatcherMode::AlwaysOn,
+            debounce_ms: 140,
+            poll_interval_ms: 30,
+            queue_interval_ms: 10,
+            ..Default::default()
+        });
+
+        let unlocked_apis: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let apis_ref = Arc::clone(&unlocked_apis);
+        watcher.on_event(move |ev| {
+            if let WatcherEvent::AchievementUnlocked(u) = ev {
+                apis_ref.lock().unwrap().push(u.api_name);
+            }
+        });
+
+        watcher.add_watch_path(WatchTarget {
+            id: "starve-1".to_string(),
+            game_title: "Busy Writer".to_string(),
+            steam_app_id: None,
+            path: file.clone(),
+        });
+        watcher.start();
+        std::thread::sleep(Duration::from_millis(80));
+
+        // Continuously write changing timestamps every 60ms (~360ms > max_wait 280ms)
+        for i in 1..=6 {
+            let content = format!(r#"[{{"name":"ACH_A","earned":true,"counter":{i}}}]"#);
+            fs::write(&file, content).unwrap();
+            std::thread::sleep(Duration::from_millis(60));
+        }
+
+        std::thread::sleep(Duration::from_millis(80));
+        watcher.stop();
+
+        assert_eq!(*unlocked_apis.lock().unwrap(), vec!["ACH_A".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn live_watch_path_emits_first_unlock_when_file_created_mid_game() {
+        let dir = std::env::temp_dir().join(format!(
+            "aw_live_create_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("achievements.ini");
+
+        let watcher = AchievementWatcher::new(WatcherConfig {
+            mode: WatcherMode::AlwaysOn,
+            debounce_ms: 0,
+            poll_interval_ms: 30,
+            queue_interval_ms: 10,
+            ..Default::default()
+        });
+
+        let unlocked_apis: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let apis_ref = Arc::clone(&unlocked_apis);
+        watcher.on_event(move |ev| {
+            if let WatcherEvent::AchievementUnlocked(u) = ev {
+                apis_ref.lock().unwrap().push(u.api_name);
+            }
+        });
+
+        watcher.start();
+
+        // Game writes its very first unlock and file did not exist when watcher started
+        fs::write(&file, "[SteamAchievements]\r\nCount=1\r\n00000=ACH_MIDGAME\r\n").unwrap();
+        watcher.add_live_watch_path(WatchTarget {
+            id: "mid-1".to_string(),
+            game_title: "Midgame".to_string(),
+            steam_app_id: None,
+            path: file.clone(),
+        });
+
+        std::thread::sleep(Duration::from_millis(140));
+        watcher.stop();
+
+        assert_eq!(*unlocked_apis.lock().unwrap(), vec!["ACH_MIDGAME".to_string()]);
         let _ = fs::remove_dir_all(&dir);
     }
 }

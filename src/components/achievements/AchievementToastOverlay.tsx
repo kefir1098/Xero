@@ -19,6 +19,9 @@ function playAchievementUnlockChime() {
     if (!AudioCtx) return;
 
     const ctx = new AudioCtx();
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
     const now = ctx.currentTime;
 
     const master = ctx.createGain();
@@ -158,7 +161,15 @@ export const AchievementToastOverlay: React.FC = () => {
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-[0.12em] uppercase text-slate-400 dark:text-slate-500">
+            <span className="truncate">Achievement Unlocked</span>
+            {notice.totalCount > 0 && (
+              <span className="shrink-0 tabular-nums text-xero-accent">
+                {notice.unlockedCount}/{notice.totalCount}
+              </span>
+            )}
+          </div>
+          <div className="mt-0.5 truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
             {notice.achievementTitle}
           </div>
           {notice.description && (

@@ -1,6 +1,7 @@
 pub mod delimited;
 pub mod ini;
 pub mod json;
+pub mod steam_stats_bin;
 
 use std::fs;
 use std::path::Path;
@@ -12,6 +13,7 @@ use crate::types::ParsedAchievement;
 use self::delimited::DelimitedAchievementParser;
 use self::ini::IniAchievementParser;
 use self::json::JsonAchievementParser;
+use self::steam_stats_bin::SteamStatsBinParser;
 
 /// Trait implemented by modular achievement file parsers.
 ///
@@ -26,6 +28,23 @@ pub trait AchievementParser: Send + Sync {
 
     /// Parses file contents into normalized [`ParsedAchievement`] records.
     fn parse(&self, content: &str) -> Result<Vec<ParsedAchievement>, String>;
+
+    /// Byte-level support check (override for binary formats or UTF-16 text).
+    fn supports_bytes(&self, path: &Path, raw: &[u8]) -> bool {
+        let decoded = decode_text_bytes(raw);
+        let cleaned = decoded.trim_start_matches('\u{feff}').trim();
+        self.supports(path, cleaned)
+    }
+
+    /// Byte-level parser entry point (override for binary formats needing path context).
+    fn parse_bytes(&self, _path: &Path, raw: &[u8]) -> Result<Vec<ParsedAchievement>, String> {
+        let decoded = decode_text_bytes(raw);
+        let cleaned = decoded.trim_start_matches('\u{feff}').trim();
+        if cleaned.is_empty() {
+            return Err("Achievement file is empty".to_string());
+        }
+        self.parse(cleaned)
+    }
 }
 
 /// Ordered registry of achievement file parsers.
@@ -47,9 +66,10 @@ impl ParserRegistry {
         }
     }
 
-    /// Creates a registry pre-populated with JSON, INI, and CSV/TXT parsers.
+    /// Creates a registry pre-populated with binary Steam stats, JSON, INI, and CSV/TXT parsers.
     pub fn with_defaults() -> Self {
         let mut registry = Self::new();
+        registry.register(Box::new(SteamStatsBinParser));
         registry.register(Box::new(JsonAchievementParser));
         registry.register(Box::new(IniAchievementParser));
         registry.register(Box::new(DelimitedAchievementParser));
@@ -65,20 +85,18 @@ impl ParserRegistry {
     pub fn parse_file(&self, path: &Path) -> Result<Vec<ParsedAchievement>, String> {
         let raw = fs::read(path)
             .map_err(|e| format!("Failed to read '{}': {e}", path.display()))?;
-        let content = String::from_utf8_lossy(&raw).into_owned();
-        self.parse_str(path, &content)
+        self.parse_bytes(path, &raw)
     }
 
-    /// Parses an in-memory achievement document using the first matching parser.
-    pub fn parse_str(&self, path: &Path, content: &str) -> Result<Vec<ParsedAchievement>, String> {
-        let cleaned = content.trim_start_matches('\u{feff}').trim();
-        if cleaned.is_empty() {
+    /// Parses raw bytes (supporting binary formats, UTF-16LE/BE, and UTF-8) using the first matching parser.
+    pub fn parse_bytes(&self, path: &Path, raw: &[u8]) -> Result<Vec<ParsedAchievement>, String> {
+        if raw.is_empty() {
             return Err(format!("Achievement file '{}' is empty", path.display()));
         }
 
         for parser in &self.parsers {
-            if parser.supports(path, cleaned) {
-                match parser.parse(cleaned) {
+            if parser.supports_bytes(path, raw) {
+                match parser.parse_bytes(path, raw) {
                     Ok(items) => return Ok(items),
                     Err(_) => continue,
                 }
@@ -90,6 +108,44 @@ impl ParserRegistry {
             path.display()
         ))
     }
+
+    /// Parses an in-memory achievement document using the first matching parser.
+    pub fn parse_str(&self, path: &Path, content: &str) -> Result<Vec<ParsedAchievement>, String> {
+        self.parse_bytes(path, content.as_bytes())
+    }
+}
+
+/// Decodes UTF-16LE/BE (with BOM or heuristic BOM-less Windows `WritePrivateProfileStringW` output)
+/// or UTF-8 bytes into a clean UTF-8 `String`.
+pub(crate) fn decode_text_bytes(raw: &[u8]) -> String {
+    if raw.starts_with(&[0xFF, 0xFE]) {
+        let units: Vec<u16> = raw[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        return String::from_utf16_lossy(&units);
+    }
+    if raw.starts_with(&[0xFE, 0xFF]) {
+        let units: Vec<u16> = raw[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
+        return String::from_utf16_lossy(&units);
+    }
+    if raw.len() >= 4 && raw.len() % 2 == 0 {
+        let sample_pairs = (raw.len() / 2).min(16);
+        let zero_odd_ascii_even = (0..sample_pairs)
+            .filter(|&i| raw[i * 2] != 0 && raw[i * 2 + 1] == 0)
+            .count();
+        if zero_odd_ascii_even >= 3 {
+            let units: Vec<u16> = raw
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            return String::from_utf16_lossy(&units);
+        }
+    }
+    String::from_utf8_lossy(raw).into_owned()
 }
 
 /// Converts a Unix timestamp (seconds) into an RFC 3339 UTC string.
@@ -209,5 +265,30 @@ mod tests {
         assert_eq!(parsed_txt.len(), 2);
         assert!(parsed_txt[0].unlocked);
         assert!(!parsed_txt[1].unlocked);
+    }
+
+    #[test]
+    fn parses_utf16le_ini_with_and_without_bom() {
+        let registry = ParserRegistry::with_defaults();
+        let text = "[ACH_UTF16]\r\nAchieved=1\r\nUnlockTime=1700000200\r\n";
+
+        let mut with_bom = vec![0xFF, 0xFE];
+        for unit in text.encode_utf16() {
+            with_bom.extend_from_slice(&unit.to_le_bytes());
+        }
+        let parsed_bom = registry
+            .parse_bytes(Path::new("achievements.ini"), &with_bom)
+            .expect("UTF-16LE BOM ini should parse");
+        assert_eq!(parsed_bom.len(), 1);
+        assert_eq!(parsed_bom[0].api_name, "ACH_UTF16");
+        assert!(parsed_bom[0].unlocked);
+
+        let without_bom = with_bom[2..].to_vec();
+        let parsed_no_bom = registry
+            .parse_bytes(Path::new("achievements.ini"), &without_bom)
+            .expect("BOM-less UTF-16LE ini should parse");
+        assert_eq!(parsed_no_bom.len(), 1);
+        assert_eq!(parsed_no_bom[0].api_name, "ACH_UTF16");
+        assert!(parsed_no_bom[0].unlocked);
     }
 }

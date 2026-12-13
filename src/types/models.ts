@@ -240,8 +240,10 @@ export type AutoCoverPolicy = "ask" | "always" | "never";
 
 /** Console appearance mode (`system` follows Windows OS theme). */
 export type ThemeMode = "light" | "dark" | "system";
-/** Experimental overall dashboard layout style. */
-export type DashboardStyle = "xero" | "aurora";
+/** Shelf coverflow component (`xero` 3D keep-cases vs. `aurora` flat strip). */
+export type CoverflowStyle = "xero" | "aurora";
+/** Stage background style (`aurora` ribbons, `game_art` dynamic backdrop, `custom` image, `solid` fill, or `clean` minimal). */
+export type BackgroundMode = "aurora" | "game_art" | "custom" | "solid" | "clean";
 
 /** Last used input device, drives Xbox/PlayStation/keyboard hints. */
 export type InputDeviceType = "keyboard" | "xbox" | "playstation";

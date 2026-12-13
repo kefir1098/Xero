@@ -7,8 +7,8 @@ mod steam;
 pub use discovery::discover_local_achievement_file;
 pub use parsers::{parse_achievement_file_for_import, ParsedImportFile};
 pub(crate) use steam::{
-    find_local_steam_cache_file, find_steam_root_from_path, lookup_steam_appid_by_title,
-    read_local_steam_unlocked_titles,
+    find_local_steam_cache_file, find_local_steam_stats_bin_files, find_steam_root_from_path,
+    lookup_steam_appid_by_title, read_local_steam_unlocked_titles,
 };
 pub use steam::{detect_local_emu_config, detect_local_steam_app_id, parse_emu_ini_config, LocalEmuConfig};
 

@@ -12,13 +12,13 @@ use achievement_watcher::{
     WatcherMode,
 };
 use rusqlite::Connection;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::achievements::{
     detect_local_emu_config, detect_local_steam_app_id, discover_local_achievement_file,
-    find_local_steam_cache_file, find_steam_root_from_path, lookup_steam_appid_by_title,
-    parse_achievement_file_for_import, read_local_steam_unlocked_titles, LoadedAchievementsBundle,
-    ParsedAchievement,
+    find_local_steam_cache_file, find_local_steam_stats_bin_files, find_steam_root_from_path,
+    lookup_steam_appid_by_title, parse_achievement_file_for_import,
+    read_local_steam_unlocked_titles, LoadedAchievementsBundle, ParsedAchievement,
 };
 use crate::assets::strip_verbatim_prefix;
 use crate::cover_finder::build_http_agent;
@@ -30,11 +30,17 @@ use crate::watcher::show_achievement_toast;
 
 /// Coordinates between Xero (`AppState`, SQLite, launcher, toast window) and the
 /// isolated [`AchievementWatcher`] engine.
+#[derive(Clone)]
 pub struct XeroAchievementBridge {
     watcher: Arc<AchievementWatcher>,
     db: Arc<Mutex<Connection>>,
+    app: AppHandle,
     /// Watcher cache dir; generated `local_achievements/` files live under it.
     schema_cache_dir: PathBuf,
+    /// Tracks `(game_id, normalized api/title)` keys already popped or known at baseline
+    /// so duplicate watchers (e.g. `UserGameStats_*.bin` in-game + `librarycache/*.json` on exit)
+    /// never trigger duplicate corner popups.
+    notified_unlocks: Arc<Mutex<HashSet<String>>>,
 }
 
 impl XeroAchievementBridge {
@@ -44,9 +50,9 @@ impl XeroAchievementBridge {
         let schema_cache_dir = app_data_dir.join("achievement-schema-cache");
         let config = WatcherConfig {
             mode: WatcherMode::AlwaysOn,
-            debounce_ms: 400,
-            poll_interval_ms: 150,
-            queue_interval_ms: 4500,
+            debounce_ms: 0,
+            poll_interval_ms: 75,
+            queue_interval_ms: 3600,
             steam_api_key: std::env::var("STEAM_WEB_API_KEY")
                 .ok()
                 .map(|s| s.trim().to_string())
@@ -57,8 +63,10 @@ impl XeroAchievementBridge {
 
         let watcher = Arc::new(AchievementWatcher::new(config));
         let db_for_events = Arc::clone(&db);
-        let app_for_events = app;
+        let app_for_events = app.clone();
         let schema_cache_dir_for_events = schema_cache_dir.clone();
+        let notified_unlocks = Arc::new(Mutex::new(HashSet::new()));
+        let notified_for_events = Arc::clone(&notified_unlocks);
 
         watcher.on_event(move |event| match event {
             WatcherEvent::AchievementUnlocked(ev) => {
@@ -115,6 +123,24 @@ impl XeroAchievementBridge {
                             }
                         }
                     }
+
+                    // Prevent duplicate corner popups when multiple files/formats observe the same unlock.
+                    let dedup_keys = collect_unlock_dedup_keys(
+                        &base_game_id,
+                        &ev.api_name,
+                        &notice.achievement_title,
+                        &ev.title,
+                    );
+                    if !dedup_keys.is_empty() {
+                        if let Ok(mut guard) = notified_for_events.lock() {
+                            if dedup_keys.iter().any(|k| guard.contains(k)) {
+                                return;
+                            }
+                            for key in dedup_keys {
+                                guard.insert(key);
+                            }
+                        }
+                    }
                 }
 
                 show_achievement_toast(&app_for_events, &notice);
@@ -165,12 +191,15 @@ impl XeroAchievementBridge {
         let bridge = Self {
             watcher,
             db,
+            app,
             schema_cache_dir,
+            notified_unlocks,
         };
 
         if let Ok(conn) = bridge.db.lock() {
             if let Ok(games) = db::list_games(&conn) {
                 for game in &games {
+                    bridge.record_game_unlocked_cache(&conn, &game.id);
                     bridge.register_game(game);
                 }
             }
@@ -180,10 +209,44 @@ impl XeroAchievementBridge {
         bridge
     }
 
+    /// Re-seeds the in-memory unlock deduplication cache from SQLite for `game_id`.
+    pub fn sync_unlocked_cache_for_game(&self, game_id: &str) {
+        if let Ok(conn) = self.db.lock() {
+            self.record_game_unlocked_cache(&conn, game_id);
+        }
+    }
+
+    fn record_game_unlocked_cache(&self, conn: &Connection, game_id: &str) {
+        let Ok(items) = db::list_game_achievements(conn, game_id) else {
+            return;
+        };
+        let prefix = format!("{game_id}::");
+        if let Ok(mut guard) = self.notified_unlocks.lock() {
+            guard.retain(|k| !k.starts_with(&prefix));
+            for item in items.into_iter().filter(|a| a.unlocked) {
+                for key in collect_unlock_dedup_keys(game_id, &item.api_name, &item.title, "") {
+                    guard.insert(key);
+                }
+            }
+        }
+    }
+
     /// Registers or refreshes a game's achievement watch target(s) in the standalone module.
     pub fn register_game(&self, game: &GameRecord) {
+        self.register_game_with_live(game, false);
+    }
+
+    fn register_game_with_live(&self, game: &GameRecord, live: bool) {
+        let add_target = |target: WatchTarget| {
+            if live {
+                self.watcher.add_live_watch_path(target);
+            } else {
+                self.watcher.add_watch_path(target);
+            }
+        };
+
         if let Some(target) = target_from_game(game) {
-            self.watcher.add_watch_path(target);
+            add_target(target);
         }
 
         let emu_cfg = detect_local_emu_config(&game.executable_path);
@@ -193,27 +256,58 @@ impl XeroAchievementBridge {
             .or_else(|| detect_local_steam_app_id(&game.executable_path).map(|(id, _)| id))
             .or_else(|| crate::goldberg_setup::app_id_from_save_path(&game.achievement_file_path));
 
+        let game_dir = Path::new(&game.executable_path).parent();
+        let steam_root = find_steam_root_from_path(Path::new(&game.executable_path));
+
         if let Some(ref id_str) = app_id_str {
             if let Ok(app_id_num) = id_str.parse::<u32>() {
-                let game_dir = Path::new(&game.executable_path).parent();
-                self.register_discovered_sources(game, app_id_num, game_dir);
+                self.register_discovered_sources(game, app_id_num, game_dir, live);
 
                 let user_name = emu_cfg.as_ref().and_then(|cfg| cfg.user_name.as_deref());
-                let mut extra_paths = expected_emu_save_paths(id_str, user_name);
+                let mut extra_paths = expected_emu_save_paths(id_str, user_name, game_dir);
 
-                let steam_root = find_steam_root_from_path(Path::new(&game.executable_path));
+                extra_paths.extend(find_local_steam_stats_bin_files(
+                    steam_root.as_deref(),
+                    id_str,
+                ));
                 if let Some(cache_file) =
                     find_local_steam_cache_file(steam_root.as_deref(), id_str)
                 {
                     extra_paths.push(cache_file);
                 }
 
-                self.register_extra_watch_paths(game, app_id_num, &extra_paths);
+                self.register_extra_watch_paths(game, app_id_num, &extra_paths, live);
+                return;
+            }
+        }
+
+        // Fallback when AppID is unknown: still watch local game-dir INI files if present/created.
+        if let Some(dir) = game_dir {
+            let local_candidates = [
+                dir.join("achievements.ini"),
+                dir.join("UserAchievements.ini"),
+                dir.join("steam_settings").join("achievements.ini"),
+                dir.join("Stats").join("achievements.ini"),
+            ];
+            for path in local_candidates {
+                let target = WatchTarget {
+                    id: discovered_target_id(&game.id, &path),
+                    game_title: game.title.clone(),
+                    steam_app_id: None,
+                    path,
+                };
+                add_target(target);
             }
         }
     }
 
-    fn register_extra_watch_paths(&self, game: &GameRecord, app_id: u32, paths: &[PathBuf]) {
+    fn register_extra_watch_paths(
+        &self,
+        game: &GameRecord,
+        app_id: u32,
+        paths: &[PathBuf],
+        live: bool,
+    ) {
         let primary = game.achievement_file_path.trim();
         let primary_path = if primary.is_empty() {
             None
@@ -227,12 +321,17 @@ impl XeroAchievementBridge {
                     continue;
                 }
             }
-            self.watcher.add_watch_path(WatchTarget {
+            let target = WatchTarget {
                 id: discovered_target_id(&game.id, path),
                 game_title: game.title.clone(),
                 steam_app_id: Some(app_id),
                 path: path.clone(),
-            });
+            };
+            if live {
+                self.watcher.add_live_watch_path(target);
+            } else {
+                self.watcher.add_watch_path(target);
+            }
         }
     }
 
@@ -280,7 +379,13 @@ impl XeroAchievementBridge {
     /// duplicates; extra sources get a stable namespaced target ID so several
     /// files can be watched for one game. Missing paths are ignored silently by
     /// the discovery module.
-    fn register_discovered_sources(&self, game: &GameRecord, app_id: u32, game_dir: Option<&Path>) {
+    fn register_discovered_sources(
+        &self,
+        game: &GameRecord,
+        app_id: u32,
+        game_dir: Option<&Path>,
+        live: bool,
+    ) {
         let discovered = discover_achievement_files(&app_id.to_string(), game_dir);
         if discovered.is_empty() {
             return;
@@ -303,37 +408,50 @@ impl XeroAchievementBridge {
                 }
             }
 
-            self.watcher.add_watch_path(WatchTarget {
+            let target = WatchTarget {
                 id: discovered_target_id(&game.id, &source.path),
                 game_title: game.title.clone(),
                 steam_app_id: Some(app_id),
                 path: source.path.clone(),
-            });
+            };
+            if live {
+                self.watcher.add_live_watch_path(target);
+            } else {
+                self.watcher.add_watch_path(target);
+            }
         }
 
-        let summary = discovered
-            .iter()
-            .map(|source| match source.kind {
-                DiscoveredSourceKind::Schema => {
-                    format!("{} (schema, {})", source.path.display(), source.label)
-                }
-                DiscoveredSourceKind::UnlockFile => {
-                    format!("{} ({})", source.path.display(), source.label)
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        eprintln!(
-            "[achievement-watcher] Auto-detected sources for \"{}\": {}",
-            game.title, summary
-        );
+        if !live {
+            let summary = discovered
+                .iter()
+                .map(|source| match source.kind {
+                    DiscoveredSourceKind::Schema => {
+                        format!("{} (schema, {})", source.path.display(), source.label)
+                    }
+                    DiscoveredSourceKind::UnlockFile => {
+                        format!("{} ({})", source.path.display(), source.label)
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            eprintln!(
+                "[achievement-watcher] Auto-detected sources for \"{}\": {}",
+                game.title, summary
+            );
+        }
     }
 
     /// Forwards a game launch from Xero's launcher to the watcher, auto-discovering
-    /// a real local emulator achievement file first if none has been linked yet (or if
-    /// only a generated `local_achievements/` placeholder was linked), and registering
-    /// discovered/expected CODEX/Goldberg save locations for live polling.
+    /// a real local emulator achievement file first, pre-warming the toast overlay
+    /// off the main thread, seeding unlock deduplication, and lazily loading schemas.
     pub fn on_game_started(&self, game: &GameRecord) {
+        if self.app.get_webview_window("achievement-toast").is_none() {
+            let app_clone = self.app.clone();
+            std::thread::spawn(move || {
+                crate::watcher::prewarm_toast_window(&app_clone);
+            });
+        }
+
         let mut effective = game.clone();
         if effective.achievement_file_path.trim().is_empty()
             || self.is_generated_local_tracking_path(&effective.achievement_file_path)
@@ -350,9 +468,43 @@ impl XeroAchievementBridge {
             }
         }
 
+        self.sync_unlocked_cache_for_game(&effective.id);
         self.register_game(&effective);
         let target = target_from_game(&effective);
         self.watcher.notify_game_started(&effective.id, target);
+
+        if effective.achievement_status == "unloaded" {
+            let bridge_clone = self.clone();
+            let game_id = effective.id.clone();
+            std::thread::spawn(move || {
+                let _ = bridge_clone.load_game_achievements(&game_id, true);
+                bridge_clone.refresh_active_game_sources(&game_id);
+            });
+        }
+    }
+
+    /// Re-discovers achievement save files while a game is running so newly created
+    /// emulator `.ini`/`.json` files or Steam `.bin` caches are immediately monitored
+    /// with an empty baseline (`add_live_watch_path`).
+    pub fn refresh_active_game_sources(&self, game_id: &str) {
+        let Ok(mut game) = self.with_db(|conn| db::get_game_by_id(conn, game_id)) else {
+            return;
+        };
+        if game.achievement_file_path.trim().is_empty()
+            || self.is_generated_local_tracking_path(&game.achievement_file_path)
+        {
+            if let Some(discovered) = discover_local_achievement_file(&game.executable_path) {
+                let path_str = strip_verbatim_prefix(&discovered);
+                if let Ok(conn) = self.db.lock() {
+                    if let Ok(updated) =
+                        db::set_game_achievement_file_path(&conn, &game.id, &path_str)
+                    {
+                        game = updated;
+                    }
+                }
+            }
+        }
+        self.register_game_with_live(&game, true);
     }
 
     /// Forwards game session termination to the watcher.
@@ -405,8 +557,11 @@ impl XeroAchievementBridge {
         game_id: &str,
         bundle: &LoadedAchievementsBundle,
     ) -> Result<GameAchievementsResponse, String> {
-        let (game, achievements) =
-            self.with_db(|conn| db::store_loaded_achievements(conn, game_id, bundle))?;
+        let (game, achievements) = self.with_db(|conn| {
+            let res = db::store_loaded_achievements(conn, game_id, bundle)?;
+            self.record_game_unlocked_cache(conn, game_id);
+            Ok(res)
+        })?;
         self.register_game(&game);
         Ok(GameAchievementsResponse { game, achievements })
     }
@@ -444,7 +599,7 @@ impl XeroAchievementBridge {
         };
         let game_dir = Path::new(&game.executable_path).parent();
         if register_sources {
-            self.register_discovered_sources(game, appid_num, game_dir);
+            self.register_discovered_sources(game, appid_num, game_dir, false);
         }
         let Ok(schema_items) =
             self.watcher.resolve_steam_schema_with_game_dir(appid_num, game_dir, false)
@@ -491,6 +646,7 @@ impl XeroAchievementBridge {
                 }
                 let game = db::set_game_achievement_file_path(conn, game_id, &parsed.clean_path)?;
                 let achievements = db::list_game_achievements(conn, game_id)?;
+                self.record_game_unlocked_cache(conn, game_id);
                 Ok((game, achievements))
             })?;
             self.register_game(&updated_game);
@@ -568,7 +724,7 @@ impl XeroAchievementBridge {
         let detected_app_id = detect_local_steam_app_id(&target_game.executable_path)
             .and_then(|(id, _)| id.parse::<u32>().ok());
         if let Some(app_id) = detected_app_id {
-            self.register_discovered_sources(&target_game, app_id, game_dir);
+            self.register_discovered_sources(&target_game, app_id, game_dir, false);
         }
 
         let existing_trimmed = target_game.achievement_file_path.trim();
@@ -674,7 +830,7 @@ impl XeroAchievementBridge {
         // Title-lookup path: the AppID was not known via the executable, so the
         // initial discovery pass was skipped. Run it now that we know the ID.
         if detected_app_id != Some(appid_num) {
-            self.register_discovered_sources(&target_game, appid_num, game_dir);
+            self.register_discovered_sources(&target_game, appid_num, game_dir, false);
         }
 
         // 4. Resolve schema via standalone watcher, preferring a game-local
@@ -853,32 +1009,92 @@ fn same_path(a: &Path, b: &Path) -> bool {
         .eq_ignore_ascii_case(&b.to_string_lossy())
 }
 
-fn expected_emu_save_paths(app_id: &str, user_name: Option<&str>) -> Vec<PathBuf> {
+fn collect_unlock_dedup_keys(
+    game_id: &str,
+    api_name: &str,
+    title: &str,
+    fallback_title: &str,
+) -> Vec<String> {
+    let mut keys = Vec::new();
+    let api_norm = normalize_key(api_name);
+    if !api_norm.is_empty() {
+        keys.push(format!("{game_id}::api::{api_norm}"));
+    }
+    for t in [title, fallback_title] {
+        let t_norm = normalize_key(t);
+        if !t_norm.is_empty() {
+            let k = format!("{game_id}::title::{t_norm}");
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+    }
+    keys
+}
+
+fn expected_emu_save_paths(
+    app_id: &str,
+    user_name: Option<&str>,
+    game_dir: Option<&Path>,
+) -> Vec<PathBuf> {
     let mut paths = crate::goldberg_setup::goldberg_save_paths(app_id);
     paths.extend(crate::goldberg_setup::codex_save_paths(app_id, user_name));
 
-    if let Some(public) = std::env::var_os("PUBLIC").map(PathBuf::from) {
-        let online_fix = public.join("Documents").join("OnlineFix").join(app_id);
+    let public = std::env::var_os("PUBLIC").map(PathBuf::from);
+    let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
+    let programdata = std::env::var_os("PROGRAMDATA").map(PathBuf::from);
+    let userprofile = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let localappdata = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+
+    if let Some(ref public_dir) = public {
+        let online_fix = public_dir.join("Documents").join("OnlineFix").join(app_id);
         paths.push(online_fix.join("Stats").join("Achievements.ini"));
         paths.push(online_fix.join("Achievements.ini"));
     }
 
-    if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+    if let Some(ref appdata_dir) = appdata {
         paths.push(
-            appdata
+            appdata_dir
                 .join("EMPRESS")
                 .join(app_id)
                 .join("remote")
                 .join(app_id)
                 .join("achievements.ini"),
         );
-        paths.push(appdata.join("EMPRESS").join(app_id).join("achievements.ini"));
+        paths.push(appdata_dir.join("EMPRESS").join(app_id).join("achievements.ini"));
         paths.push(
-            appdata
+            appdata_dir
                 .join("SmartSteamEmu")
                 .join(app_id)
                 .join("achievements.ini"),
         );
+    }
+
+    let steam_roots: Vec<PathBuf> = [
+        public.map(|p| p.join("Documents").join("Steam")),
+        appdata.map(|p| p.join("Steam")),
+        programdata.map(|p| p.join("Steam")),
+        userprofile.map(|p| p.join("Documents").join("Steam")),
+        localappdata.map(|p| p.join("Steam")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+
+    for root in steam_roots {
+        for sub in ["RUNE", "TENOKE", "FLT", "SmartSteamEmu", "OnlineFix", "EMPRESS", "ALI213"] {
+            let app_dir = root.join(sub).join(app_id);
+            paths.push(app_dir.join("achievements.ini"));
+            paths.push(app_dir.join("remote").join("achievements.ini"));
+            paths.push(app_dir.join("stats").join("achievements.ini"));
+        }
+    }
+
+    if let Some(dir) = game_dir {
+        paths.push(dir.join("achievements.ini"));
+        paths.push(dir.join("UserAchievements.ini"));
+        paths.push(dir.join("steam_settings").join("achievements.ini"));
+        paths.push(dir.join("Stats").join("achievements.ini"));
     }
 
     paths

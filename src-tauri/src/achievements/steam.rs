@@ -279,12 +279,18 @@ pub(crate) fn find_steam_root_from_path(exe: &Path) -> Option<PathBuf> {
         }
         cur = dir.parent();
     }
-    let default_steam = PathBuf::from(r"C:\Program Files (x86)\Steam");
-    if default_steam.is_dir() {
-        Some(default_steam)
-    } else {
-        None
+    for candidate in [
+        r"C:\Program Files (x86)\Steam",
+        r"C:\Program Files\Steam",
+        r"D:\Steam",
+        r"E:\Steam",
+    ] {
+        let p = PathBuf::from(candidate);
+        if p.is_dir() {
+            return Some(p);
+        }
     }
+    None
 }
 
 /// Extracts a quoted field value (`"key" "value"`) from a Valve ACF manifest.
@@ -300,6 +306,41 @@ fn extract_acf_field(acf_text: &str, key: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Finds real-time Steam binary achievement files (`<SteamRoot>/appcache/stats/UserGameStats_<userid>_<appid>.bin`),
+/// which Steam updates immediately during gameplay (unlike `librarycache/<appid>.json`).
+pub(crate) fn find_local_steam_stats_bin_files(
+    steam_root: Option<&Path>,
+    appid: &str,
+) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let appid = appid.trim();
+    if appid.is_empty() || !appid.chars().all(|c| c.is_ascii_digit()) {
+        return out;
+    }
+    let Some(root) = steam_root else {
+        return out;
+    };
+    let stats_dir = root.join("appcache").join("stats");
+    let Ok(entries) = fs::read_dir(&stats_dir) else {
+        return out;
+    };
+    let suffix = format!("_{appid}.bin");
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let lower = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if lower.starts_with("usergamestats_")
+            && !lower.starts_with("usergamestatsschema_")
+            && lower.ends_with(&suffix)
+        {
+            out.push(path);
+        }
+    }
+    out
 }
 
 /// Finds Steam's cached achievement JSON for an app under any `userdata/<id>` profile.

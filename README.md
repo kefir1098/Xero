@@ -26,17 +26,17 @@
 | ![XERO 3D Coverflow Shelf](screenshots/coverflow.png) | ![XERO Coverflow View](screenshots/as.png) |
 
 > [!TIP]
-> You can drop updated captures of **Dark Mode**, **Achievements Hub**, **Appearance Settings**, and **Experimental Aurora Coverflow Style** into [`screenshots/`](screenshots/) and link them in the table above after launching the latest build.
+> You can drop updated captures of **Dark Mode**, **Achievements Hub**, and **Appearance Settings** into [`screenshots/`](screenshots/) and link them in the table above after launching the latest build.
 
 ---
 
 ## Features
 
 ### Library, Visuals & Customization
-* **Hinged 3D Keep-Cases & Clean 2D Grid** — Hardware-accelerated 3D shelf with critically damped spring scrolling, physical keep-cases whose front cover hinges open along the spine to slide out a spinning optical disc on focus/launch, cursor glare, and instant toggle to a clean 2D grid (`V`).
-* **Experimental Aurora Coverflow Style** — Toggleable under **Settings → Appearance → Experimental**: switches the dashboard to a classic console horizontal coverflow ribbon with flowing cosmic aurora SVG ribbons, glossy floor reflections under each box, a giant iridescent `XERO` background watermark, and a full-width bottom console HUD bar.
+* **Hinged 3D Keep-Cases × Aurora Horizon Shelf** — Hardware-accelerated 3D coverflow ribbon with critically damped spring scrolling, physical keep-cases whose front cover hinges open along the spine to slide out a spinning optical disc on focus/launch, cursor glare, mirrored floor reflections directly beneath each case, and instant toggle to a clean 2D grid (`V`).
+* **Accent-Tinted Aurora Backdrop & Horizon Floor** — Blends per-game extracted color washes with flowing accent-tinted SVG aurora ribbons and a glossy shelf floor plane across both Light and Dark modes.
 * **Live Accent Color Picker & Theme Modes** — Supports `Light`, `Dark`, and `System` color modes plus a real-time accent customizer (8 curated console presets, native HTML color picker, hex input, and WCAG-checked contrast tokens).
-* **Interface Polish & Tactile Feedback** — Configurable **Layout Density** (`Comfortable` / `Compact`), directional tab/stage transitions (`prefers-reduced-motion` aware), and toggleable WebAudio mechanical **Navigation Sounds** plus an animated **XERO** startup intro with a synthesized felt chime.
+* **Unified Console HUD & Tactile Feedback** — Clean top filter tabs with a gliding accent underline, centered game title + chamfered `LAUNCH` button, a full-width docked bottom console bar (`Launch`, `View`/`Back`, `Favorite`, `Details`, `Achievements`, `Settings`), configurable **Layout Density** (`Comfortable` / `Compact`), directional tab transitions (`prefers-reduced-motion` aware), and toggleable WebAudio **Navigation Sounds** + boot chime.
 * **Offline-First Cover Finder** — Checks adjacent local folder artwork first, then falls back to **Steam, GOG, Libretro, and Wikipedia**. Supports configurable download policies (`ask` / `always` / `never`), batch confirmation, and strict HTTPS host allowlists + magic-byte raster validation.
 
 ### Games & Emulators
@@ -167,7 +167,7 @@ xero/
 │  │  ├─ feedback/               Toast pill notifications
 │  │  ├─ intro/                  XERO startup boot intro & synthesized WebAudio chime
 │  │  ├─ layout/                 TitleBar, XeroLogo, TopFilterBar, BackdropLayer, ControlBarHints
-│  │  ├─ library/                3D CoverCarousel3D, AuroraCoverStrip, CleanGridView, CoverCard, HUD
+│  │  ├─ library/                3D CoverCarousel3D, CleanGridView, CoverCard (w/ reflections), HUD
 │  │  ├─ overlays/               Context menu, drag-drop overlay, cover prompt, active session
 │  │  ├─ settings/               Settings modal, Appearance/Console/Emulators/Folders/Collections tabs
 │  │  └─ ui/                     Shared UI primitives & geometric XeroIcons

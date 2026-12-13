@@ -293,3 +293,37 @@ export const XeroCheckIcon = icon(
   </>,
   2.05
 );
+
+export const XeroWinMinimizeIcon = icon(<path d="M5.5 12.5H18.5" />, 2.0);
+
+export const XeroWinMaximizeIcon = icon(
+  <polygon points="5.2,5.2 18.8,5.2 18.8,16.2 16.2,18.8 5.2,18.8" />,
+  1.85
+);
+
+export const XeroWinFullscreenEnterIcon = icon(
+  <>
+    <polyline points="4.8,9.2 4.8,4.8 9.2,4.8" />
+    <polyline points="14.8,4.8 19.2,4.8 19.2,9.2" />
+    <polyline points="19.2,14.8 19.2,19.2 14.8,19.2" />
+    <polyline points="9.2,19.2 4.8,19.2 4.8,14.8" />
+  </>,
+  1.9
+);
+
+export const XeroWinFullscreenExitIcon = icon(
+  <>
+    <polyline points="4.8,9.2 9.2,9.2 9.2,4.8" />
+    <polyline points="14.8,4.8 14.8,9.2 19.2,9.2" />
+    <polyline points="19.2,14.8 14.8,14.8 14.8,19.2" />
+    <polyline points="9.2,19.2 9.2,14.8 4.8,14.8" />
+  </>,
+  1.9
+);
+
+export const XeroCoverflowIcon = icon(
+  <>
+    <rect x="8.8" y="4.2" width="6.4" height="15.6" />
+    <path d="M3 6.8H6.5V17.2H3M21 6.8H17.5V17.2H21" />
+  </>
+);

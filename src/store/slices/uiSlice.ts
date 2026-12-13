@@ -1,4 +1,4 @@
-import type { ThemeMode, ViewMode } from "@/types/models";
+import type { BackgroundMode, CoverflowStyle, ThemeMode, ViewMode } from "@/types/models";
 import {
   ACCENT_STORAGE_KEY,
   applyAccentToDocument,
@@ -14,12 +14,16 @@ import {
 } from "@/lib/uiSound";
 import {
   bootGuards,
-  DASHBOARD_STYLE_STORAGE_KEY,
   savedAccentColor,
+  savedBackgroundBlur,
+  savedBackgroundColor,
+  savedBackgroundDim,
+  savedBackgroundImagePath,
+  savedBackgroundMode,
   savedBootIntro,
   savedBootSound,
   savedCoverPolicy,
-  savedDashboardStyle,
+  savedCoverflowStyle,
   savedGoldbergSourceDir,
   savedMinimize,
   savedThemeMode,
@@ -36,7 +40,9 @@ export type UiSlice = Pick<
   LibraryStoreState,
   | "activeTabId" | "tabTransitionDir" | "tabTransitionSeq" | "searchQuery" | "sortBy"
   | "viewMode" | "gridColumns" | "focusedIndex" | "themeMode" | "isDark"
-  | "accentColor" | "dashboardStyle" | "uiDensity" | "uiSoundsEnabled" | "selectedAchievementGameId"
+  | "accentColor" | "coverflowStyle"
+  | "backgroundMode" | "backgroundImagePath" | "backgroundColor" | "backgroundBlur" | "backgroundDim"
+  | "uiDensity" | "uiSoundsEnabled" | "selectedAchievementGameId"
   | "minimizeOnLaunch" | "autoCoverPolicy" | "bootIntroEnabled" | "bootSoundEnabled"
   | "goldbergSourceDir" | "bootCompleted" | "launchingGameId" | "activeGameId"
   | "lastInputDevice" | "isFullscreen" | "isDraggingExternalFile" | "isDetailsOpen"
@@ -45,7 +51,9 @@ export type UiSlice = Pick<
   | "setSortBy" | "setViewMode" | "toggleViewMode" | "setGridColumns" | "setFocusedIndex"
   | "moveFocus" | "focusGameById" | "setMinimizeOnLaunch" | "setThemeMode" | "toggleTheme"
   | "syncResolvedTheme" | "setAccentColor" | "resetAccentColor" | "syncAccentColor"
-  | "setDashboardStyle" | "setUiDensity" | "setUiSoundsEnabled" | "openAchievementsForGame"
+  | "setCoverflowStyle"
+  | "setBackgroundMode" | "setBackgroundImagePath" | "setBackgroundColor" | "setBackgroundBlur" | "setBackgroundDim"
+  | "setUiDensity" | "setUiSoundsEnabled" | "openAchievementsForGame"
   | "setSelectedAchievementGameId" | "setAutoCoverPolicy" | "setBootIntroEnabled"
   | "setBootSoundEnabled" | "setGoldbergSourceDir" | "markBootCompleted"
   | "replayBootIntro" | "setLastInputDevice" | "setIsFullscreen"
@@ -119,7 +127,12 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => {
     themeMode: savedThemeMode,
     isDark: applyThemeToDocument(savedThemeMode),
     accentColor: applyAccentToDocument(savedAccentColor),
-    dashboardStyle: savedDashboardStyle,
+    coverflowStyle: savedCoverflowStyle,
+    backgroundMode: savedBackgroundMode,
+    backgroundImagePath: savedBackgroundImagePath,
+    backgroundColor: savedBackgroundColor,
+    backgroundBlur: savedBackgroundBlur,
+    backgroundDim: savedBackgroundDim,
     uiDensity: savedUiDensity,
     uiSoundsEnabled: savedUiSounds,
     selectedAchievementGameId: null,
@@ -221,11 +234,23 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => {
     },
     resetAccentColor: () => get().setAccentColor(DEFAULT_ACCENT_COLOR),
     syncAccentColor: (hex) => set({ accentColor: normalizeAccentHex(hex) ?? DEFAULT_ACCENT_COLOR }),
-
-    setDashboardStyle: (style) => {
-      persist(DASHBOARD_STYLE_STORAGE_KEY, "dashboardStyle", style);
-      if (get().uiSoundsEnabled) playUiConfirm();
+    setCoverflowStyle: (style: CoverflowStyle) =>
+      persist("xero.coverflowStyle", "coverflowStyle", style),
+    setBackgroundMode: (mode: BackgroundMode) =>
+      persist("xero.backgroundMode", "backgroundMode", mode),
+    setBackgroundImagePath: (path: string) => {
+      const trimmed = path.trim();
+      persist("xero.backgroundImagePath", "backgroundImagePath", trimmed, trimmed ? { backgroundMode: "custom" } : undefined);
+      if (trimmed) localStorage.setItem("xero.backgroundMode", "custom");
     },
+    setBackgroundColor: (hex: string) => {
+      const normalized = normalizeAccentHex(hex);
+      if (normalized) persist("xero.backgroundColor", "backgroundColor", normalized);
+    },
+    setBackgroundBlur: (px: number) =>
+      persist("xero.backgroundBlur", "backgroundBlur", Math.max(0, Math.min(40, Math.round(px)))),
+    setBackgroundDim: (pct: number) =>
+      persist("xero.backgroundDim", "backgroundDim", Math.max(0, Math.min(85, Math.round(pct)))),
 
     setUiDensity: (density) => persist(UI_DENSITY_STORAGE_KEY, "uiDensity", density),
     setUiSoundsEnabled: (enabled) => {

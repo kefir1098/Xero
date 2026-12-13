@@ -18,13 +18,32 @@ use crate::types::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FileSignature {
-    modified: SystemTime,
+    modified: Option<SystemTime>,
     len: u64,
+    content_hash: Option<u64>,
+}
+
+fn signatures_equal(a: FileSignature, b: FileSignature) -> bool {
+    if a.content_hash.is_some() && b.content_hash.is_some() {
+        a.len == b.len && a.content_hash == b.content_hash
+    } else {
+        a.len == b.len && a.modified == b.modified
+    }
+}
+
+fn hash_bytes_fnv1a(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 #[derive(Debug, Clone, Copy)]
 struct PendingChange {
     signature: FileSignature,
+    first_seen: Instant,
     last_seen: Instant,
 }
 
@@ -46,6 +65,14 @@ pub(crate) struct WatcherShared {
     diff: BaselineDiffTracker,
     pub manual_scan_seq: u64,
     pub flush_target_id: Option<String>,
+}
+
+impl WatcherShared {
+    pub(crate) fn ensure_empty_baseline(&mut self, target_id: &str) {
+        if !self.diff.is_initialized(target_id) {
+            self.diff.apply_snapshot(target_id, &[]);
+        }
+    }
 }
 
 /// Manages the passive background polling + debouncing thread.
@@ -217,13 +244,15 @@ fn run_watcher_loop(
     queue_ref: Arc<Mutex<Option<Arc<NotificationQueue>>>>,
 ) {
     let mut seen_manual_seq: u64 = 0;
+    let mut tick_counter: u64 = 0;
 
     loop {
+        tick_counter = tick_counter.wrapping_add(1);
         let (
             running,
-            mode,
             active_game_id,
             targets_to_scan,
+            total_targets,
             debounce,
             poll_interval,
             is_manual_trigger,
@@ -294,9 +323,9 @@ fn run_watcher_loop(
 
             (
                 guard.running,
-                guard.mode,
                 guard.active_game_id.clone(),
                 targets,
+                guard.targets.len(),
                 Duration::from_millis(guard.config.effective_debounce_ms()),
                 Duration::from_millis(guard.config.effective_poll_interval_ms()),
                 manual_triggered,
@@ -308,14 +337,18 @@ fn run_watcher_loop(
             return;
         }
 
-        let _ = (mode, active_game_id);
-
         for target in targets_to_scan {
             let force_immediate = is_manual_trigger
                 || flush_id
                     .as_deref()
                     .map(|fid| target_belongs_to_game(&target.id, fid))
                     .unwrap_or(false);
+            let is_active_target = active_game_id
+                .as_deref()
+                .map(|gid| target_belongs_to_game(&target.id, gid))
+                .unwrap_or(false);
+            let hash_contents =
+                is_active_target || total_targets <= 24 || tick_counter % 6 == 0 || force_immediate;
             process_target(
                 &shared,
                 &parsers,
@@ -324,6 +357,7 @@ fn run_watcher_loop(
                 &target,
                 debounce,
                 force_immediate,
+                hash_contents,
             );
         }
 
@@ -348,6 +382,7 @@ fn process_target(
     target: &WatchTarget,
     debounce: Duration,
     force_immediate: bool,
+    hash_contents: bool,
 ) {
     let Some(file_path) = resolve_target_file(shared, target) else {
         // Initialize an empty baseline for pre-registered save paths that do not exist yet,
@@ -355,14 +390,12 @@ fn process_target(
         // swallowed as a silent baseline.
         let (lock, _) = &**shared;
         if let Ok(mut guard) = lock.lock() {
-            if !guard.diff.is_initialized(&target.id) {
-                guard.diff.apply_snapshot(&target.id, &[]);
-            }
+            guard.ensure_empty_baseline(&target.id);
         }
         return;
     };
 
-    let Some(current_sig) = read_file_signature(&file_path) else {
+    let Some((current_sig, cached_bytes)) = read_file_snapshot(&file_path, hash_contents) else {
         return;
     };
 
@@ -375,24 +408,25 @@ fn process_target(
 
         let is_initialized = guard.diff.is_initialized(&target.id);
         let prev_committed = guard.committed.get(&target.id).copied();
+        let unchanged = prev_committed
+            .map(|prev| signatures_equal(prev, current_sig))
+            .unwrap_or(false);
 
-        // First baseline discovery or explicit manual/flush scan: parse right away.
-        if !is_initialized || force_immediate {
-            if prev_committed == Some(current_sig) && is_initialized {
-                guard.pending.remove(&target.id);
-                false
-            } else {
-                guard.pending.remove(&target.id);
-                true
-            }
-        } else if prev_committed == Some(current_sig) {
+        // First baseline discovery, explicit flush/manual scan, or zero debounce: parse right away.
+        if !is_initialized || force_immediate || debounce.is_zero() {
+            guard.pending.remove(&target.id);
+            !is_initialized || !unchanged
+        } else if unchanged {
             guard.pending.remove(&target.id);
             false
         } else {
             let now = Instant::now();
+            let max_wait = debounce.saturating_mul(2).max(Duration::from_millis(250));
             match guard.pending.get_mut(&target.id) {
-                Some(pending) if pending.signature == current_sig => {
-                    if now.duration_since(pending.last_seen) >= debounce {
+                Some(pending) if signatures_equal(pending.signature, current_sig) => {
+                    if now.duration_since(pending.last_seen) >= debounce
+                        || now.duration_since(pending.first_seen) >= max_wait
+                    {
                         guard.pending.remove(&target.id);
                         true
                     } else {
@@ -400,16 +434,22 @@ fn process_target(
                     }
                 }
                 Some(pending) => {
-                    // File is still being modified -> reset debounce timer
-                    pending.signature = current_sig;
-                    pending.last_seen = now;
-                    false
+                    // File is still being modified -> reset idle debounce unless capped by max_wait
+                    if now.duration_since(pending.first_seen) >= max_wait {
+                        guard.pending.remove(&target.id);
+                        true
+                    } else {
+                        pending.signature = current_sig;
+                        pending.last_seen = now;
+                        false
+                    }
                 }
                 None => {
                     guard.pending.insert(
                         target.id.clone(),
                         PendingChange {
                             signature: current_sig,
+                            first_seen: now,
                             last_seen: now,
                         },
                     );
@@ -423,7 +463,12 @@ fn process_target(
         return;
     }
 
-    let parsed = match parsers.parse_file(&file_path) {
+    let parse_res = match cached_bytes {
+        Some(ref raw) => parsers.parse_bytes(&file_path, raw),
+        None => parsers.parse_file(&file_path),
+    };
+
+    let parsed = match parse_res {
         Ok(items) => items,
         Err(msg) => {
             emit_to_listeners(
@@ -438,7 +483,7 @@ fn process_target(
         }
     };
 
-    // Update committed signature & apply baseline diff
+    // Update committed signature & apply baseline diff ONLY after parsing succeeded
     let diff = {
         let (lock, _) = &**shared;
         let mut guard = match lock.lock() {
@@ -492,16 +537,38 @@ fn process_target(
     }
 }
 
-fn read_file_signature(path: &Path) -> Option<FileSignature> {
+const MAX_HASHED_FILE_BYTES: u64 = 512 * 1024;
+
+fn read_file_snapshot(path: &Path, hash_contents: bool) -> Option<(FileSignature, Option<Vec<u8>>)> {
     let meta = fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
     }
-    let modified = meta.modified().ok()?;
-    Some(FileSignature {
-        modified,
-        len: meta.len(),
-    })
+    let modified = meta.modified().ok();
+    let len = meta.len();
+
+    if hash_contents && len <= MAX_HASHED_FILE_BYTES {
+        if let Ok(bytes) = fs::read(path) {
+            let content_hash = Some(hash_bytes_fnv1a(&bytes));
+            return Some((
+                FileSignature {
+                    modified,
+                    len: bytes.len() as u64,
+                    content_hash,
+                },
+                Some(bytes),
+            ));
+        }
+    }
+
+    Some((
+        FileSignature {
+            modified,
+            len,
+            content_hash: None,
+        },
+        None,
+    ))
 }
 
 fn resolve_target_file(

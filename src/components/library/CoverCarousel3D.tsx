@@ -10,7 +10,7 @@ interface CoverCarousel3DProps {
 }
 
 /** Only render this many cards either side of the focused one. */
-const VISIBLE_RADIUS = 4;
+const VISIBLE_RADIUS = 5;
 
 /**
  * 3D "shelf" carousel.
@@ -164,7 +164,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
     <div
       onWheel={handleWheel}
       onClick={() => closeContextMenu()}
-      className="group/stage aurora-stage-3d relative flex w-full flex-col items-center justify-center overflow-hidden select-none"
+      className="group/stage aurora-stage-3d relative flex w-full flex-col items-center justify-center overflow-x-clip select-none"
     >
       {/* Hover-revealed previous/next chevrons. */}
       {games.length > 1 && clampedFocus > 0 && (
@@ -195,8 +195,8 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
         </button>
       )}
 
-      {/* 3D stage: each card is positioned/sized by its distance from center. */}
-      <div className="aurora-preserve-3d relative h-[360px] w-full [--spread-first:285px] [--spread-step:216px] md:h-[400px] md:[--spread-first:314px] md:[--spread-step:238px] 2xl:h-[455px] 2xl:[--spread-first:364px] 2xl:[--spread-step:274px]">
+      {/* 3D stage: wider edge-to-edge horizon ribbon with room for floor reflections. */}
+      <div className="aurora-preserve-3d relative h-[365px] w-full [--spread-first:285px] [--spread-step:210px] md:h-[405px] md:[--spread-first:314px] md:[--spread-step:232px] 2xl:h-[455px] 2xl:[--spread-first:364px] 2xl:[--spread-step:268px]">
         {visibleItems.map(({ game, index }) => {
           const offset = index - animatedPos;
           const absOffset = Math.abs(offset);
@@ -233,7 +233,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
           // Focused card is full size; neighbors shrink to 85%.
           const baseScale = 0.85 + focusBell * 0.15;
           const scale = isLaunching ? baseScale * 1.04 : baseScale;
-          const opacity = Math.max(0, 1 - Math.max(0, absOffset - 3.15) * 0.8);
+          const opacity = Math.max(0, 1 - Math.max(0, absOffset - 4.15) * 0.85);
           const zIndex = Math.round(100 - absOffset * 15);
 
           const orbitTransform =
@@ -246,7 +246,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
               key={game.id}
               style={{
                 left: "50%",
-                top: "50%",
+                top: "43%",
                 transform: `translate3d(calc(-50% + var(--spread-first) * ${firstFactor} + var(--spread-step) * ${stepFactor}), calc(-50% + ${ty.toFixed(
                   1
                 )}px), ${tz.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(
@@ -301,6 +301,7 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
                   variant="case3d"
                   showDisc={showDisc}
                   isSpinningFast={isLaunching}
+                  showReflection
                 />
               </div>
             </div>
@@ -308,15 +309,9 @@ export const CoverCarousel3D: React.FC<CoverCarousel3DProps> = ({ games }) => {
         })}
       </div>
 
-      {/* Counter + thin scrubber: click or drag to move across the whole list. */}
+      {/* Thin scrubber: click or drag to move across the whole list. */}
       {games.length > 1 && (
-        <div className="relative z-20 mt-1 flex w-[260px] max-w-[70%] flex-col items-center gap-1.5 md:w-[320px]">
-          <div className="text-[11px] font-bold tracking-[0.14em] tabular-nums text-slate-500 dark:text-slate-400">
-            <span className="text-slate-900 dark:text-slate-100">{clampedFocus + 1}</span>
-            <span className="mx-1 text-slate-400 dark:text-slate-600">/</span>
-            <span>{games.length}</span>
-          </div>
-
+        <div className="relative z-20 mt-1 flex w-[220px] max-w-[70%] flex-col items-center opacity-45 transition-opacity hover:opacity-100 md:w-[260px]">
           <div
             ref={scrubRef}
             role="slider"

@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Check, Pipette, RotateCcw } from "lucide-react";
 
-import { XeroMark } from "@/components/layout/XeroLogo";
 import {
   cn,
-  SURFACE_CLASS,
   Toggle,
-  XeroAutoTrackIcon,
+  XeroCoverflowIcon,
   XeroMonitorIcon,
   XeroMoonIcon,
-  XeroStartIcon,
+  XeroShelfIcon,
   XeroSunIcon,
 } from "@/components/ui";
 import {
@@ -20,7 +18,8 @@ import {
 } from "@/lib/accent";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type { UiDensity } from "@/lib/uiSound";
-import type { ThemeMode } from "@/types/models";
+import type { CoverflowStyle, ThemeMode } from "@/types/models";
+import { BackgroundSettingsSection } from "./BackgroundSettingsSection";
 import { SettingsRow, SettingsSection } from "./SettingsPrimitives";
 
 const SEGMENTED_SHELL =
@@ -39,15 +38,14 @@ export const AppearanceTab: React.FC = () => {
   const accentColor = useLibraryStore((s) => s.accentColor);
   const setAccentColor = useLibraryStore((s) => s.setAccentColor);
   const resetAccentColor = useLibraryStore((s) => s.resetAccentColor);
-  const dashboardStyle = useLibraryStore((s) => s.dashboardStyle);
-  const setDashboardStyle = useLibraryStore((s) => s.setDashboardStyle);
+  const coverflowStyle = useLibraryStore((s) => s.coverflowStyle);
+  const setCoverflowStyle = useLibraryStore((s) => s.setCoverflowStyle);
   const uiDensity = useLibraryStore((s) => s.uiDensity);
   const setUiDensity = useLibraryStore((s) => s.setUiDensity);
   const uiSoundsEnabled = useLibraryStore((s) => s.uiSoundsEnabled);
   const setUiSoundsEnabled = useLibraryStore((s) => s.setUiSoundsEnabled);
 
   const [hexDraft, setHexDraft] = useState(accentColor.toUpperCase());
-  const [previewToggle, setPreviewToggle] = useState(true);
 
   useEffect(() => {
     setHexDraft(accentColor.toUpperCase());
@@ -79,6 +77,10 @@ export const AppearanceTab: React.FC = () => {
   const densities: Array<{ id: UiDensity; label: string }> = [
     { id: "comfortable", label: "Comfortable" },
     { id: "compact", label: "Compact" },
+  ];
+  const coverflows: Array<{ id: CoverflowStyle; label: string; Icon: typeof XeroShelfIcon }> = [
+    { id: "xero", label: "3D Cases", Icon: XeroShelfIcon },
+    { id: "aurora", label: "Aurora Strip", Icon: XeroCoverflowIcon },
   ];
 
   return (
@@ -179,6 +181,11 @@ export const AppearanceTab: React.FC = () => {
         </SettingsRow>
       </SettingsSection>
 
+      <BackgroundSettingsSection
+        segmentedShellClass={SEGMENTED_SHELL}
+        segmentBtn={segmentBtn}
+      />
+
       <SettingsSection title="Interface">
         <SettingsRow title="Layout Density">
           <div className={SEGMENTED_SHELL}>
@@ -196,6 +203,25 @@ export const AppearanceTab: React.FC = () => {
         </SettingsRow>
 
         <SettingsRow
+          title="Coverflow Style"
+          description="Choose between XERO 3D keep-cases with optical disc or the flat Aurora cover strip"
+        >
+          <div className={SEGMENTED_SHELL}>
+            {coverflows.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setCoverflowStyle(id)}
+                className={segmentBtn(coverflowStyle === id)}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </SettingsRow>
+
+        <SettingsRow
           title="Navigation Sounds"
           description="Subtle mechanical ticks when moving focus or switching tabs"
         >
@@ -205,77 +231,6 @@ export const AppearanceTab: React.FC = () => {
             title="Toggle Navigation Sounds"
           />
         </SettingsRow>
-      </SettingsSection>
-
-      <SettingsSection title="Experimental">
-        <SettingsRow
-          title={
-            <span className="inline-flex items-center gap-2">
-              <span>Aurora Coverflow Style</span>
-              <span className="rounded-[4px] border border-xero-accent/40 bg-xero-accent/12 px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.12em] uppercase text-xero-accent-text dark:text-xero-accent-text-dark">
-                Experimental
-              </span>
-            </span>
-          }
-          description="Classic console coverflow ribbon with flowing aurora backdrop, mirrored cover reflections, and full-width bottom HUD bar"
-        >
-          <Toggle
-            checked={dashboardStyle === "aurora"}
-            onToggle={() =>
-              setDashboardStyle(dashboardStyle === "aurora" ? "xero" : "aurora")
-            }
-            title="Toggle Aurora Coverflow Style"
-          />
-        </SettingsRow>
-      </SettingsSection>
-
-      <SettingsSection title="Preview" bare>
-        <div className={cn(SURFACE_CLASS, "space-y-4 p-4")}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <XeroMark className="h-8 w-8 shrink-0" />
-              <div>
-                <div className="text-xs font-extrabold tracking-[0.14em] uppercase text-slate-900 dark:text-slate-100">
-                  XERO CONSOLE
-                </div>
-                <div className="text-[11px] font-semibold text-xero-accent-text dark:text-xero-accent-text-dark">
-                  Accent Highlight · {accentColor.toUpperCase()}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                className="xero-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 px-4 text-[11px] font-extrabold tracking-[0.12em] uppercase text-xero-accent-fg"
-              >
-                <XeroStartIcon className="h-3 w-3" />
-                <span>Launch</span>
-              </button>
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-xero-accent/40 bg-xero-accent/12 px-3 text-[11px] font-bold tracking-[0.08em] uppercase text-xero-accent-text dark:bg-xero-accent/16 dark:text-xero-accent-text-dark">
-                <XeroAutoTrackIcon className="h-3.5 w-3.5 text-xero-accent" />
-                <span>Auto-Track</span>
-              </span>
-              <Toggle
-                checked={previewToggle}
-                onToggle={() => setPreviewToggle((v) => !v)}
-                title="Preview toggle"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-bold tracking-[0.12em] uppercase">
-              <span className="text-slate-500 dark:text-slate-400">Achievement Progress</span>
-              <span className="tabular-nums text-xero-accent-text dark:text-xero-accent-text-dark">
-                68%
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-slate-900/[0.08] dark:bg-white/[0.08]">
-              <div className="h-full w-[68%] rounded-[2px] bg-xero-accent" />
-            </div>
-          </div>
-        </div>
       </SettingsSection>
     </div>
   );

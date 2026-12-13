@@ -15,6 +15,8 @@ interface CoverCardProps {
   hideDisc?: boolean;
   /** Spin the disc very fast while the game is launching. */
   isSpinningFast?: boolean;
+  /** Render an Aurora-style mirrored floor reflection beneath the 3D keep-case. */
+  showReflection?: boolean;
 }
 
 /** Thickness of the simulated plastic game case in CSS pixels. */
@@ -38,6 +40,7 @@ export const CoverCard: React.FC<CoverCardProps> = ({
   showDisc = false,
   hideDisc = false,
   isSpinningFast = false,
+  showReflection = false,
 }) => {
   const [imgError, setImgError] = useState(false);
   // Cursor-relative glare position (percentages) for the glossy case finish.
@@ -158,12 +161,16 @@ export const CoverCard: React.FC<CoverCardProps> = ({
       <div
         aria-hidden
         style={{
-          transform: `translate3d(${showDisc ? "10%" : "0%"}, 18px, -24px)`,
+          transform: `translate3d(${showDisc ? "10%" : "0%"}, ${showReflection ? "10px" : "18px"}, -24px)`,
         }}
-        className={`pointer-events-none absolute -bottom-3 inset-x-3 h-7 rounded-full blur-xl transition-all duration-500 ${
+        className={`pointer-events-none absolute -bottom-2 inset-x-4 h-5 rounded-full blur-xl transition-all duration-500 ${
           isFocused
-            ? "bg-slate-900/32 dark:bg-black/68"
-            : "bg-slate-900/18 dark:bg-black/48"
+            ? showReflection
+              ? "bg-slate-900/18 dark:bg-black/32"
+              : "bg-slate-900/32 dark:bg-black/68"
+            : showReflection
+              ? "bg-slate-900/10 dark:bg-black/22"
+              : "bg-slate-900/18 dark:bg-black/48"
         }`}
       />
 
@@ -404,13 +411,31 @@ export const CoverCard: React.FC<CoverCardProps> = ({
           {/* Crisp Inner Glass Rim */}
           <div className="pointer-events-none absolute inset-0 rounded-l-[3px] rounded-r-[8px] ring-1 ring-inset ring-white/30" />
 
-          {game.isFavorite && (
+          {game.isFavorite && !(isFocused && showReflection) && (
             <div className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-[5px] bg-[#111318]/88 ring-1 ring-white/15">
               <XeroStarIcon filled className="h-4 w-4 text-xero-accent" />
             </div>
           )}
         </div>
       </div>
+
+      {/* 6. AURORA-STYLE MIRRORED FLOOR REFLECTION */}
+      {showReflection && (
+        <div
+          aria-hidden="true"
+          style={{ transform: `translateZ(${HALF_DEPTH_PX}px)` }}
+          className={`xero-aurora-reflection pointer-events-none absolute top-[calc(100%+1px)] inset-x-0 h-16 overflow-hidden rounded-l-[3px] rounded-r-[8px] md:h-20 ${
+            isFocused ? "opacity-45 dark:opacity-55" : "opacity-28 dark:opacity-35"
+          }`}
+        >
+          <div
+            style={{ background: theme.coverGradient }}
+            className="aspect-[2/3] w-full origin-top -scale-y-100 translate-y-full overflow-hidden rounded-l-[3px] rounded-r-[8px]"
+          >
+            {renderArtworkSurface()}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

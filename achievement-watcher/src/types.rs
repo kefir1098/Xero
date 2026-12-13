@@ -50,14 +50,14 @@ impl Default for WatcherConfig {
 }
 
 impl WatcherConfig {
-    /// Returns a clamped debounce duration (`100..=5000` ms).
+    /// Returns a clamped debounce duration (`0..=5000` ms).
     pub fn effective_debounce_ms(&self) -> u64 {
-        self.debounce_ms.clamp(100, 5000)
+        self.debounce_ms.min(5000)
     }
 
-    /// Returns a clamped poll interval (`50..=5000` ms).
+    /// Returns a clamped poll interval (`25..=5000` ms).
     pub fn effective_poll_interval_ms(&self) -> u64 {
-        self.poll_interval_ms.clamp(50, 5000)
+        self.poll_interval_ms.clamp(25, 5000)
     }
 }
 

@@ -338,7 +338,9 @@ pub async fn import_achievements_from_file(
 
 #[tauri::command]
 pub fn reset_game_achievement_status(state: State<'_, AppState>, game_id: String) -> Result<GameRecord, String> {
-    state.with_db(|conn| db::reset_achievement_status(conn, &game_id))
+    let game = state.with_db(|conn| db::reset_achievement_status(conn, &game_id))?;
+    state.achievement_bridge.sync_unlocked_cache_for_game(&game_id);
+    Ok(game)
 }
 
 // ---------------------------------------------------------------------------
@@ -497,9 +499,11 @@ pub fn get_pending_achievement_toast() -> Option<AchievementUnlockNotice> {
 
 #[tauri::command]
 pub fn toggle_achievement(state: State<'_, AppState>, achievement_id: String) -> Result<GameAchievementsResponse, String> {
-    state.with_db(|conn| {
+    let resp = state.with_db(|conn| {
         let (game, achievements) = db::toggle_achievement(conn, &achievement_id)?;
         Ok(GameAchievementsResponse { game, achievements })
-    })
+    })?;
+    state.achievement_bridge.sync_unlocked_cache_for_game(&resp.game.id);
+    Ok(resp)
 }
 

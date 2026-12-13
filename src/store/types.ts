@@ -6,8 +6,9 @@
  */
 import type {
   AutoCoverPolicy,
+  BackgroundMode,
   Category,
-  DashboardStyle,
+  CoverflowStyle,
   EmulatorProfile,
   FilterTab,
   GameRecord,
@@ -105,7 +106,12 @@ export interface LibraryStoreState {
   themeMode: ThemeMode;
   isDark: boolean;
   accentColor: string;
-  dashboardStyle: DashboardStyle;
+  coverflowStyle: CoverflowStyle;
+  backgroundMode: BackgroundMode;
+  backgroundImagePath: string;
+  backgroundColor: string;
+  backgroundBlur: number;
+  backgroundDim: number;
   uiDensity: UiDensity;
   uiSoundsEnabled: boolean;
   selectedAchievementGameId: string | null;
@@ -155,7 +161,12 @@ export interface LibraryStoreState {
   setAccentColor: (hex: string) => void;
   resetAccentColor: () => void;
   syncAccentColor: (hex: string) => void;
-  setDashboardStyle: (style: DashboardStyle) => void;
+  setCoverflowStyle: (style: CoverflowStyle) => void;
+  setBackgroundMode: (mode: BackgroundMode) => void;
+  setBackgroundImagePath: (path: string) => void;
+  setBackgroundColor: (hex: string) => void;
+  setBackgroundBlur: (px: number) => void;
+  setBackgroundDim: (pct: number) => void;
   setUiDensity: (density: UiDensity) => void;
   setUiSoundsEnabled: (enabled: boolean) => void;
   openAchievementsForGame: (gameId: string) => void;

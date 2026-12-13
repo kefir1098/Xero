@@ -1,19 +1,30 @@
-import type { AutoCoverPolicy, DashboardStyle, GameRecord, SortBy, ThemeMode, ViewMode } from "@/types/models";
-import { readSavedAccentColor } from "@/lib/accent";
+import type {
+  AutoCoverPolicy,
+  BackgroundMode,
+  CoverflowStyle,
+  GameRecord,
+  SortBy,
+  ThemeMode,
+  ViewMode,
+} from "@/types/models";
+import { normalizeAccentHex, readSavedAccentColor } from "@/lib/accent";
 import { readSavedThemeMode } from "@/lib/theme";
 import { readSavedUiDensity, readSavedUiSounds, type UiDensity } from "@/lib/uiSound";
-
-export const DASHBOARD_STYLE_STORAGE_KEY = "xero.dashboardStyle";
 
 const hasStorage = typeof localStorage !== "undefined";
 const readStr = (key: string, fallback = "") =>
   hasStorage ? localStorage.getItem(key) ?? fallback : fallback;
 const readBool = (key: string, defaultVal = true) =>
   hasStorage ? localStorage.getItem(key) !== String(!defaultVal) : defaultVal;
+const readNum = (key: string, fallback: number, min: number, max: number) => {
+  if (!hasStorage) return fallback;
+  const raw = localStorage.getItem(key);
+  if (raw === null || raw.trim() === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
 
 export const savedViewMode: ViewMode = (readStr("aurora.viewMode") as ViewMode) || "carousel";
-export const savedDashboardStyle: DashboardStyle =
-  readStr(DASHBOARD_STYLE_STORAGE_KEY) === "aurora" ? "aurora" : "xero";
 export const savedMinimize: boolean = readBool("aurora.minimizeOnLaunch", true);
 export const savedCoverPolicy: AutoCoverPolicy = (() => {
   const raw = readStr("aurora.autoCoverPolicy");
@@ -24,6 +35,19 @@ export const savedBootSound: boolean = readBool("xero.bootSoundEnabled", true);
 export const savedGoldbergSourceDir: string = readStr("xero.goldbergSourceDir");
 export const savedThemeMode: ThemeMode = readSavedThemeMode();
 export const savedAccentColor: string = readSavedAccentColor();
+export const savedCoverflowStyle: CoverflowStyle =
+  readStr("xero.coverflowStyle") === "aurora" ? "aurora" : "xero";
+export const savedBackgroundMode: BackgroundMode = (() => {
+  const raw = readStr("xero.backgroundMode");
+  return raw === "game_art" || raw === "custom" || raw === "solid" || raw === "clean"
+    ? raw
+    : "aurora";
+})();
+export const savedBackgroundImagePath: string = readStr("xero.backgroundImagePath");
+export const savedBackgroundColor: string =
+  normalizeAccentHex(readStr("xero.backgroundColor")) ?? "#111624";
+export const savedBackgroundBlur: number = readNum("xero.backgroundBlur", 16, 0, 40);
+export const savedBackgroundDim: number = readNum("xero.backgroundDim", 60, 0, 85);
 export const savedUiDensity: UiDensity = readSavedUiDensity();
 export const savedUiSounds: boolean = readSavedUiSounds();
 

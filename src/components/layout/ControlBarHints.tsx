@@ -3,7 +3,6 @@ import { useLibraryStore } from "@/store/useLibraryStore";
 
 type ButtonSlot = "confirm" | "back" | "favorite" | "details";
 
-/** One face-button hint in the bottom controller legend. */
 interface ControlHint {
   slot: ButtonSlot;
   label: string;
@@ -37,15 +36,11 @@ const XBOX_LETTERS: Record<ButtonSlot, string> = {
   details: "Y",
 };
 
-const ControllerButtonCap: React.FC<{ slot: ButtonSlot; isPS: boolean }> = ({
-  slot,
-  isPS,
-}) => {
+const ControllerButtonCap: React.FC<{ slot: ButtonSlot; isPS: boolean }> = ({ slot, isPS }) => {
   const tone = isPS ? SLOT_COLORS[slot].ps : SLOT_COLORS[slot].xbox;
-
   return (
     <span
-      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_0_rgba(15,23,42,0.10)] transition-transform group-active:translate-y-[0.5px] dark:bg-[#171b23] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_0_rgba(0,0,0,0.65)] ${tone}`}
+      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_0_rgba(15,23,42,0.10)] transition-transform group-active:translate-y-[0.5px] dark:bg-[#171b23] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_0_rgba(0,0,0,0.65)] ${tone}`}
       aria-hidden="true"
     >
       {isPS ? (
@@ -72,12 +67,7 @@ const ControllerButtonCap: React.FC<{ slot: ButtonSlot; isPS: boolean }> = ({
   );
 };
 
-/**
- * Bottom-center controller legend.
- *
- * Uses matte hardware keycap rings with precision PlayStation SVGs or Xbox
- * glyphs; each hint is clickable with the mouse.
- */
+/** Quiet floating bottom controller legend for active stage actions. */
 export const ControlBarHints: React.FC = () => {
   const activeTabId = useLibraryStore((s) => s.activeTabId);
   const setActiveTab = useLibraryStore((s) => s.setActiveTab);
@@ -93,132 +83,62 @@ export const ControlBarHints: React.FC = () => {
   const setSearchQuery = useLibraryStore((s) => s.setSearchQuery);
   const games = useLibraryStore((s) => s.games);
   const openAddGameModal = useLibraryStore((s) => s.openAddGameModal);
-  const dashboardStyle = useLibraryStore((s) => s.dashboardStyle);
-  const viewMode = useLibraryStore((s) => s.viewMode);
-  const toggleViewMode = useLibraryStore((s) => s.toggleViewMode);
 
   const focused = getFocusedGame();
   const isPS = lastInputDevice === "playstation";
 
-  // Back closes the details drawer first, clears active search, or exits empty category tabs.
   const handleBack = () => {
     if (isDetailsOpen) setDetailsOpen(false);
     else if (searchQuery) setSearchQuery("");
+    else if (activeTabId === "achievements") setActiveTab("all");
     else if (!focused && activeTabId !== "all") setActiveTab("all");
   };
+
+  const canGoBack =
+    isDetailsOpen ||
+    Boolean(searchQuery.trim()) ||
+    activeTabId === "achievements" ||
+    (!focused && activeTabId !== "all");
 
   const backHint: ControlHint = {
     slot: "back",
     label: "Back",
-    shortcutTip: searchQuery.trim() ? "Clear Search (Esc / B)" : "Show All Games (Esc / B)",
+    shortcutTip: searchQuery.trim() ? "Clear Search (Esc / B)" : "Return / Show All (Esc / B)",
     onClick: handleBack,
   };
+
+  const emptyConfirmHint: ControlHint = searchQuery.trim()
+    ? { slot: "confirm", label: "Clear Search", shortcutTip: "Clear Search (Enter / A)", onClick: () => setSearchQuery("") }
+    : activeTabId === "emulators"
+      ? { slot: "confirm", label: "Scan ROM Folder", shortcutTip: "Open Watched Folders (Enter / A)", onClick: () => openSettingsModal("folders") }
+      : games.length === 0
+        ? { slot: "confirm", label: "Add Game", shortcutTip: "Add a Game (Enter / A)", onClick: () => openAddGameModal() }
+        : { slot: "confirm", label: "Show All Games", shortcutTip: "Show All Games (Enter / A)", onClick: () => setActiveTab("all") };
 
   const hints: ControlHint[] =
     activeTabId === "achievements"
       ? [
           { slot: "confirm", label: "Select", shortcutTip: "Select / Confirm (Enter / A)" },
-          { slot: "back", label: "Back", shortcutTip: "Return to Shelf (Esc / B)", onClick: () => setActiveTab("all") },
-          { slot: "details", label: "Settings", shortcutTip: "Console & Watcher Settings", onClick: () => openSettingsModal("preferences") },
+          backHint,
         ]
       : focused
         ? [
-            { slot: "confirm", label: "Launch", shortcutTip: "Enter / A", onClick: () => void triggerLaunchWithEffect(focused.id) },
-            { slot: "back", label: "Back", shortcutTip: "Esc / B", onClick: handleBack },
-            { slot: "favorite", label: "Favorite", shortcutTip: "F / X", onClick: () => void toggleFavorite(focused.id) },
-            { slot: "details", label: "Details", shortcutTip: "I / Y", onClick: toggleDetailsDrawer },
+            { slot: "confirm", label: "Launch", shortcutTip: "Launch (Enter / A)", onClick: () => void triggerLaunchWithEffect(focused.id) },
+            ...(canGoBack ? [backHint] : []),
+            { slot: "favorite", label: "Favorite", shortcutTip: "Toggle Favorite (F / X)", onClick: () => void toggleFavorite(focused.id) },
+            { slot: "details", label: "Details", shortcutTip: "Game Details (I / Y)", onClick: toggleDetailsDrawer },
           ]
-        : [
-            searchQuery.trim()
-              ? { slot: "confirm", label: "Clear Search", shortcutTip: "Clear Search (Enter / A)", onClick: () => setSearchQuery("") }
-              : activeTabId === "emulators"
-                ? { slot: "confirm", label: "Scan ROM Folder", shortcutTip: "Open Watched Folders Settings (Enter / A)", onClick: () => openSettingsModal("folders") }
-                : games.length === 0
-                  ? { slot: "confirm", label: "Add Game", shortcutTip: "Add a Game (Enter / A)", onClick: () => openAddGameModal() }
-                  : { slot: "confirm", label: "Show All Games", shortcutTip: "Show All Games (Enter / A)", onClick: () => setActiveTab("all") },
-            backHint,
-          ];
-
-  if (dashboardStyle === "aurora") {
-    const canToggleView = activeTabId !== "achievements" && Boolean(focused) && !isDetailsOpen && !searchQuery;
-    const auroraHints: Array<{
-      label: string;
-      shortcutTip: string;
-      slot?: ButtonSlot;
-      arrow?: "left" | "right";
-      onClick?: () => void;
-    }> =
-      activeTabId === "achievements"
-        ? [
-            { slot: "confirm", label: "Select", shortcutTip: "Select / Confirm (Enter / A)" },
-            { slot: "back", label: "Back", shortcutTip: "Return to Shelf (Esc / B)", onClick: () => setActiveTab("all") },
-            { arrow: "left", label: "Library", shortcutTip: "Return to Library", onClick: () => setActiveTab("all") },
-            { arrow: "right", label: "Settings", shortcutTip: "Console & Appearance Settings", onClick: () => openSettingsModal("preferences") },
-          ]
-        : [
-            focused
-              ? { slot: "confirm", label: "Launch", shortcutTip: "Launch Game (Enter / A)", onClick: () => void triggerLaunchWithEffect(focused.id) }
-              : hints[0],
-            canToggleView
-              ? {
-                  slot: "back",
-                  label: viewMode === "carousel" ? "View" : "Coverflow",
-                  shortcutTip: "Toggle Coverflow / Grid View (V)",
-                  onClick: toggleViewMode,
-                }
-              : backHint,
-            ...(focused
-              ? [
-                  { slot: "favorite" as const, label: "Favorite", shortcutTip: "Toggle Favorite (F / X)", onClick: () => void toggleFavorite(focused.id) },
-                  { slot: "details" as const, label: "Details", shortcutTip: "Game Details (I / Y)", onClick: toggleDetailsDrawer },
-                ]
-              : []),
-            { arrow: "left", label: "Achievements", shortcutTip: "Achievements Hub", onClick: () => setActiveTab("achievements") },
-            { arrow: "right", label: "Settings", shortcutTip: "Console & Appearance Settings", onClick: () => openSettingsModal("preferences") },
-          ];
-
-    return (
-      <footer className="relative z-30 flex w-full shrink-0 items-center justify-evenly border-t border-white/[0.10] bg-[#141620]/88 px-6 py-2.5 md:justify-center md:gap-14">
-        {auroraHints.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            onClick={item.onClick}
-            title={item.shortcutTip}
-            className="group flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-white/85 transition-colors hover:text-white"
-          >
-            {item.slot ? (
-              <ControllerButtonCap slot={item.slot} isPS={isPS} />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex h-[22px] w-[22px] items-center justify-center rounded-full border border-white/55 bg-[#1a1d2a] text-white/90"
-              >
-                <svg viewBox="0 0 12 12" fill="currentColor" className="h-2.5 w-2.5">
-                  {item.arrow === "left" ? (
-                    <polygon points="8.5,2.2 3,6 8.5,9.8" />
-                  ) : (
-                    <polygon points="3.5,2.2 9,6 3.5,9.8" />
-                  )}
-                </svg>
-              </span>
-            )}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </footer>
-    );
-  }
+        : [emptyConfirmHint, ...(canGoBack ? [backHint] : [])];
 
   return (
-    <footer className="relative z-30 flex shrink-0 items-center justify-center gap-8 pb-5 pt-1 md:gap-10">
+    <footer className="relative z-30 flex w-full shrink-0 items-center justify-center gap-7 px-6 pb-4 pt-1 opacity-75 transition-opacity hover:opacity-100 md:gap-9">
       {hints.map((item) => (
         <button
           key={item.label}
           type="button"
           onClick={item.onClick}
           title={item.shortcutTip}
-          className="group flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#3b414d] transition-colors hover:text-black dark:text-[#c5ccd9] dark:hover:text-white"
+          className="group flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[#3b414d] transition-colors hover:text-black dark:text-[#c5ccd9] dark:hover:text-white"
         >
           <ControllerButtonCap slot={item.slot} isPS={isPS} />
           <span className="xero-hint-label">{item.label}</span>

@@ -71,19 +71,21 @@ const AuroraCoverTile: React.FC<{
 
   const coverUrl = !imgError ? loadedUrl : "";
 
+  const frameRing = isFocused
+    ? "ring-1 ring-black/15 shadow-[0_22px_52px_rgba(15,23,42,0.26)] dark:ring-white/22 dark:shadow-[0_26px_62px_rgba(0,0,0,0.78)]"
+    : "opacity-80 ring-1 ring-black/10 shadow-[0_10px_26px_rgba(15,23,42,0.14)] transition-opacity hover:opacity-95 dark:ring-white/12 dark:shadow-[0_12px_30px_rgba(0,0,0,0.52)]";
+
   return (
     <div className="relative flex w-full flex-col">
       {/* Main flat rectangular keep-case artwork tile */}
       <div
-        className={`relative aspect-[2/3] w-full overflow-hidden rounded-[3px] transition-shadow duration-300 ${
-          isFocused
-            ? "ring-2 ring-xero-accent/90 shadow-[0_18px_48px_rgba(0,0,0,0.72),0_0_26px_color-mix(in_srgb,var(--xero-accent)_40%,transparent)]"
-            : "ring-1 ring-white/25 shadow-[0_10px_28px_rgba(0,0,0,0.52)]"
-        } ${isLaunching ? "animate-pulse" : ""}`}
+        className={`relative aspect-[2/3] w-full overflow-hidden rounded-[3px] transition-all duration-300 ${frameRing} ${
+          isLaunching ? "animate-pulse" : ""
+        }`}
       >
         <CoverArtSurface game={game} coverUrl={coverUrl} onError={() => setImgError(true)} />
         <div className="aurora-cover-sheen pointer-events-none absolute inset-0 opacity-30" />
-        {game.isFavorite && (
+        {game.isFavorite && !isFocused && (
           <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-[4px] bg-[#111318]/85 ring-1 ring-white/20">
             <XeroStarIcon filled className="h-3.5 w-3.5 text-xero-accent" />
           </div>
@@ -93,7 +95,7 @@ const AuroraCoverTile: React.FC<{
       {/* Mirrored floor reflection underneath */}
       <div
         aria-hidden="true"
-        className={`xero-aurora-reflection pointer-events-none mt-[2px] h-20 w-full overflow-hidden rounded-[3px] md:h-24 ${
+        className={`xero-aurora-reflection pointer-events-none mt-[1px] h-20 w-full overflow-hidden rounded-[3px] md:h-24 ${
           isFocused ? "opacity-65" : "opacity-45"
         }`}
       >
@@ -105,7 +107,7 @@ const AuroraCoverTile: React.FC<{
   );
 };
 
-/** Classic Aurora horizontal coverflow ribbon with floor mirror reflections and bottom HUD readout. */
+/** Horizontal coverflow ribbon with floor mirror reflections. */
 export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => {
   const focusedIndex = useLibraryStore((s) => s.focusedIndex);
   const setFocusedIndex = useLibraryStore((s) => s.setFocusedIndex);
@@ -136,6 +138,7 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
 
     let rafId = 0;
     let lastTime = performance.now();
+
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -150,9 +153,11 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
         setAnimatedPos(targetRef.current);
         return;
       }
+
       setAnimatedPos(posRef.current);
       rafId = window.requestAnimationFrame(step);
     };
+
     rafId = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(rafId);
   }, [clampedFocus, activeGameId]);
@@ -176,13 +181,15 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
   const visibleItems = games
     .slice(startIdx, endIdx + 1)
     .map((game, i) => ({ game, index: startIdx + i }));
-  const focusedGame = games[clampedFocus];
+
+  const arrowBtnCls =
+    "xero-btn-secondary absolute top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center opacity-0 transition-opacity group-hover/stage:opacity-100";
 
   return (
     <div
       onWheel={handleWheel}
       onClick={() => closeContextMenu()}
-      className="group/stage relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden select-none"
+      className="group/stage relative flex w-full flex-col items-center justify-center overflow-x-clip select-none"
     >
       {games.length > 1 && clampedFocus > 0 && (
         <button
@@ -191,7 +198,7 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
             e.stopPropagation();
             moveFocus(-1);
           }}
-          className="xero-btn-secondary absolute top-1/2 left-5 z-30 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center border-white/15 bg-[#161826]/80 text-white opacity-0 transition-opacity group-hover/stage:opacity-100"
+          className={`${arrowBtnCls} left-5`}
           title="Previous Game"
         >
           <XeroChevronLeftIcon className="h-4.5 w-4.5" />
@@ -204,7 +211,7 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
             e.stopPropagation();
             moveFocus(1);
           }}
-          className="xero-btn-secondary absolute top-1/2 right-5 z-30 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center border-white/15 bg-[#161826]/80 text-white opacity-0 transition-opacity group-hover/stage:opacity-100"
+          className={`${arrowBtnCls} right-5`}
           title="Next Game"
         >
           <XeroChevronRightIcon className="h-4.5 w-4.5" />
@@ -212,7 +219,7 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
       )}
 
       {/* Horizontal Coverflow Ribbon + Reflections */}
-      <div className="relative h-[370px] w-full [--aurora-first:204px] [--aurora-step:178px] md:h-[420px] md:[--aurora-first:232px] md:[--aurora-step:202px] 2xl:h-[470px] 2xl:[--aurora-first:264px] 2xl:[--aurora-step:228px]">
+      <div className="relative h-[345px] w-full [--aurora-first:204px] [--aurora-step:178px] md:h-[385px] md:[--aurora-first:232px] md:[--aurora-step:202px] 2xl:h-[435px] 2xl:[--aurora-first:264px] 2xl:[--aurora-step:228px]">
         {visibleItems.map(({ game, index }) => {
           const offset = index - animatedPos;
           const absOffset = Math.abs(offset);
@@ -257,24 +264,6 @@ export const AuroraCoverStrip: React.FC<AuroraCoverStripProps> = ({ games }) => 
             </div>
           );
         })}
-      </div>
-
-      {/* Centered Game Title & Counter ("1 of N") */}
-      <div
-        key={focusedGame.id}
-        className="xero-hud-swap relative z-20 -mt-2 flex max-w-2xl flex-col items-center px-6 pb-2 text-center"
-      >
-        <div className="flex items-center justify-center gap-2">
-          <h1 className="max-w-2xl truncate text-[22px] font-medium tracking-tight text-white/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] md:text-[26px]">
-            {focusedGame.title}
-          </h1>
-          {focusedGame.isFavorite && (
-            <XeroStarIcon filled className="h-4.5 w-4.5 shrink-0 text-xero-accent" />
-          )}
-        </div>
-        <div className="mt-0.5 text-xs font-medium tracking-wide text-white/65 tabular-nums drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]">
-          {clampedFocus + 1} of {games.length}
-        </div>
       </div>
     </div>
   );

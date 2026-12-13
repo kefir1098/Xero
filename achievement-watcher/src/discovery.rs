@@ -215,7 +215,7 @@ pub fn discover_achievement_files_in_all_roots(
         }
     }
 
-    // A game-local schema is metadata, never an unlock source.
+    // A game-local schema is metadata, never an unlock source; local INI unlock files alongside the game are valid unlock targets.
     if let Some(game_dir) = game_dir {
         push_file(
             &mut out,
@@ -225,6 +225,21 @@ pub fn discover_achievement_files_in_all_roots(
             "json",
             DiscoveredSourceKind::Schema,
         );
+        for (rel_path, label) in [
+            (game_dir.join("achievements.ini"), "Game Folder"),
+            (game_dir.join("UserAchievements.ini"), "Game Folder"),
+            (game_dir.join("Stats").join("achievements.ini"), "Game Stats Folder"),
+            (game_dir.join("steam_settings").join("achievements.ini"), "Local steam_settings"),
+        ] {
+            push_file(
+                &mut out,
+                &mut seen,
+                rel_path,
+                label,
+                "ini",
+                DiscoveredSourceKind::UnlockFile,
+            );
+        }
     }
 
     out
@@ -261,13 +276,12 @@ fn probe_steam_ini_tree(
         DiscoveredSourceKind::UnlockFile,
     );
 
-    for sub in KNOWN_STEAM_INI_SUBDIRS {
-        let app_dir = base.join(sub).join(app_id);
+    let mut probe_subdir = |app_dir: PathBuf, label: &str| {
         push_file(
             out,
             seen,
             app_dir.join("achievements.ini"),
-            sub,
+            label,
             "ini",
             DiscoveredSourceKind::UnlockFile,
         );
@@ -275,7 +289,7 @@ fn probe_steam_ini_tree(
             out,
             seen,
             app_dir.join("remote").join("achievements.ini"),
-            sub,
+            label,
             "ini",
             DiscoveredSourceKind::UnlockFile,
         );
@@ -283,10 +297,40 @@ fn probe_steam_ini_tree(
             out,
             seen,
             app_dir.join("stats").join("achievements.ini"),
-            sub,
+            label,
             "ini",
             DiscoveredSourceKind::UnlockFile,
         );
+    };
+
+    for sub in KNOWN_STEAM_INI_SUBDIRS {
+        probe_subdir(base.join(sub).join(app_id), sub);
+    }
+
+    // Also probe dynamic direct child directories (e.g. custom UserName profiles from steam_emu.ini).
+    if let Ok(entries) = std::fs::read_dir(base) {
+        let mut checked = 0usize;
+        for entry in entries.flatten() {
+            if checked >= 32 {
+                break;
+            }
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if !ft.is_dir() {
+                continue;
+            }
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            if KNOWN_STEAM_INI_SUBDIRS
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(&name_str))
+            {
+                continue;
+            }
+            checked += 1;
+            probe_subdir(entry.path().join(app_id), &name_str);
+        }
     }
 }
 
