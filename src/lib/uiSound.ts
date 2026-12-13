@@ -1,19 +1,9 @@
 export const UI_SOUNDS_STORAGE_KEY = "xero.uiSoundsEnabled";
-export const UI_DENSITY_STORAGE_KEY = "xero.uiDensity";
-
-export type UiDensity = "comfortable" | "compact";
 
 /** Reads persisted navigation sound toggle (defaults to `false`). */
 export function readSavedUiSounds(): boolean {
   if (typeof localStorage === "undefined") return false;
   return localStorage.getItem(UI_SOUNDS_STORAGE_KEY) === "true";
-}
-
-/** Reads persisted UI density mode (defaults to `"comfortable"`). */
-export function readSavedUiDensity(): UiDensity {
-  if (typeof localStorage === "undefined") return "comfortable";
-  const raw = localStorage.getItem(UI_DENSITY_STORAGE_KEY);
-  return raw === "compact" ? "compact" : "comfortable";
 }
 
 let sharedAudioCtx: AudioContext | null = null;

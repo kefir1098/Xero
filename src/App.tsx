@@ -50,7 +50,6 @@ export const App: React.FC = () => {
   const viewMode = useLibraryStore((s) => s.viewMode);
   const coverflowStyle = useLibraryStore((s) => s.coverflowStyle);
   const bootIntroEnabled = useLibraryStore((s) => s.bootIntroEnabled);
-  const bootSoundEnabled = useLibraryStore((s) => s.bootSoundEnabled);
   const bootCompleted = useLibraryStore((s) => s.bootCompleted);
   const markBootCompleted = useLibraryStore((s) => s.markBootCompleted);
   const activeGameId = useLibraryStore((s) => s.activeGameId);
@@ -287,7 +286,7 @@ export const App: React.FC = () => {
       {!bootCompleted && (
         <XeroBootIntro
           enabled={bootIntroEnabled}
-          soundEnabled={bootSoundEnabled}
+          soundEnabled={bootIntroEnabled}
           onComplete={markBootCompleted}
         />
       )}

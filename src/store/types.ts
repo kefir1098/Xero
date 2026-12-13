@@ -23,7 +23,6 @@ import type {
   UpsertScanFolderPayload,
   ViewMode,
 } from "@/types/models";
-import type { UiDensity } from "@/lib/uiSound";
 
 // ---------------------------------------------------------------------------
 // Transient UI models
@@ -37,7 +36,7 @@ export interface ToastNotice {
 }
 
 /** Sections of the Library Settings modal. */
-export type SettingsTab = "folders" | "emulators" | "categories" | "appearance" | "preferences";
+export type SettingsTab = "folders" | "emulators" | "appearance" | "preferences";
 
 /** State of the Add/Edit Game modal. */
 export interface EditorModalState {
@@ -112,13 +111,11 @@ export interface LibraryStoreState {
   backgroundColor: string;
   backgroundBlur: number;
   backgroundDim: number;
-  uiDensity: UiDensity;
   uiSoundsEnabled: boolean;
   selectedAchievementGameId: string | null;
   minimizeOnLaunch: boolean;
   autoCoverPolicy: AutoCoverPolicy;
   bootIntroEnabled: boolean;
-  bootSoundEnabled: boolean;
   goldbergSourceDir: string;
   bootCompleted: boolean;
   launchingGameId: string | null;
@@ -167,16 +164,13 @@ export interface LibraryStoreState {
   setBackgroundColor: (hex: string) => void;
   setBackgroundBlur: (px: number) => void;
   setBackgroundDim: (pct: number) => void;
-  setUiDensity: (density: UiDensity) => void;
   setUiSoundsEnabled: (enabled: boolean) => void;
   openAchievementsForGame: (gameId: string) => void;
   setSelectedAchievementGameId: (gameId: string | null) => void;
   setAutoCoverPolicy: (policy: AutoCoverPolicy) => void;
   setBootIntroEnabled: (val: boolean) => void;
-  setBootSoundEnabled: (val: boolean) => void;
   setGoldbergSourceDir: (val: string) => void;
   markBootCompleted: () => void;
-  replayBootIntro: () => void;
   triggerLaunchWithEffect: (gameId: string) => Promise<void>;
   setLastInputDevice: (device: InputDeviceType) => void;
   setIsFullscreen: (val: boolean) => void;

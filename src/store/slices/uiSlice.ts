@@ -9,7 +9,6 @@ import { applyThemeToDocument, THEME_STORAGE_KEY } from "@/lib/theme";
 import {
   playUiConfirm,
   playUiTick,
-  UI_DENSITY_STORAGE_KEY,
   UI_SOUNDS_STORAGE_KEY,
 } from "@/lib/uiSound";
 import {
@@ -21,13 +20,11 @@ import {
   savedBackgroundImagePath,
   savedBackgroundMode,
   savedBootIntro,
-  savedBootSound,
   savedCoverPolicy,
   savedCoverflowStyle,
   savedGoldbergSourceDir,
   savedMinimize,
   savedThemeMode,
-  savedUiDensity,
   savedUiSounds,
   savedViewMode,
 } from "@/store/helpers";
@@ -42,8 +39,8 @@ export type UiSlice = Pick<
   | "viewMode" | "gridColumns" | "focusedIndex" | "themeMode" | "isDark"
   | "accentColor" | "coverflowStyle"
   | "backgroundMode" | "backgroundImagePath" | "backgroundColor" | "backgroundBlur" | "backgroundDim"
-  | "uiDensity" | "uiSoundsEnabled" | "selectedAchievementGameId"
-  | "minimizeOnLaunch" | "autoCoverPolicy" | "bootIntroEnabled" | "bootSoundEnabled"
+  | "uiSoundsEnabled" | "selectedAchievementGameId"
+  | "minimizeOnLaunch" | "autoCoverPolicy" | "bootIntroEnabled"
   | "goldbergSourceDir" | "bootCompleted" | "launchingGameId" | "activeGameId"
   | "lastInputDevice" | "isFullscreen" | "isDraggingExternalFile" | "isDetailsOpen"
   | "editorModal" | "settingsModal" | "contextMenu" | "toast"
@@ -53,10 +50,10 @@ export type UiSlice = Pick<
   | "syncResolvedTheme" | "setAccentColor" | "resetAccentColor" | "syncAccentColor"
   | "setCoverflowStyle"
   | "setBackgroundMode" | "setBackgroundImagePath" | "setBackgroundColor" | "setBackgroundBlur" | "setBackgroundDim"
-  | "setUiDensity" | "setUiSoundsEnabled" | "openAchievementsForGame"
+  | "setUiSoundsEnabled" | "openAchievementsForGame"
   | "setSelectedAchievementGameId" | "setAutoCoverPolicy" | "setBootIntroEnabled"
-  | "setBootSoundEnabled" | "setGoldbergSourceDir" | "markBootCompleted"
-  | "replayBootIntro" | "setLastInputDevice" | "setIsFullscreen"
+  | "setGoldbergSourceDir" | "markBootCompleted"
+  | "setLastInputDevice" | "setIsFullscreen"
   | "setIsDraggingExternalFile" | "setDetailsOpen" | "toggleDetailsDrawer"
   | "openAddGameModal" | "openEditGameModal" | "closeEditorModal"
   | "openSettingsModal" | "closeSettingsModal" | "openContextMenu" | "closeContextMenu"
@@ -133,13 +130,11 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => {
     backgroundColor: savedBackgroundColor,
     backgroundBlur: savedBackgroundBlur,
     backgroundDim: savedBackgroundDim,
-    uiDensity: savedUiDensity,
     uiSoundsEnabled: savedUiSounds,
     selectedAchievementGameId: null,
     minimizeOnLaunch: savedMinimize,
     autoCoverPolicy: savedCoverPolicy,
     bootIntroEnabled: savedBootIntro,
-    bootSoundEnabled: savedBootSound,
     goldbergSourceDir: savedGoldbergSourceDir,
     bootCompleted: !savedBootIntro,
     launchingGameId: null,
@@ -252,7 +247,6 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => {
     setBackgroundDim: (pct: number) =>
       persist("xero.backgroundDim", "backgroundDim", Math.max(0, Math.min(85, Math.round(pct)))),
 
-    setUiDensity: (density) => persist(UI_DENSITY_STORAGE_KEY, "uiDensity", density),
     setUiSoundsEnabled: (enabled) => {
       persist(UI_SOUNDS_STORAGE_KEY, "uiSoundsEnabled", enabled);
       if (enabled) playUiConfirm();
@@ -275,7 +269,6 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => {
     setMinimizeOnLaunch: (val) => persist("aurora.minimizeOnLaunch", "minimizeOnLaunch", val),
     setAutoCoverPolicy: (policy) => persist("aurora.autoCoverPolicy", "autoCoverPolicy", policy),
     setBootIntroEnabled: (val) => persist("xero.bootIntroEnabled", "bootIntroEnabled", val),
-    setBootSoundEnabled: (val) => persist("xero.bootSoundEnabled", "bootSoundEnabled", val),
     setGoldbergSourceDir: (val) => persist("xero.goldbergSourceDir", "goldbergSourceDir", val.trim()),
 
     markBootCompleted: () => {
@@ -286,8 +279,6 @@ export const createUiSlice: StoreSlice<UiSlice> = (set, get) => {
         if (missing.length > 0) get().requestCoverLookup(missing, "missing-on-launch", false);
       }
     },
-    replayBootIntro: () =>
-      set({ settingsModal: { open: false, tab: "preferences" }, bootCompleted: false }),
 
     setLastInputDevice: (device) => {
       if (get().lastInputDevice !== device) set({ lastInputDevice: device });

@@ -6,7 +6,6 @@ import {
   XeroSortIcon,
   XeroTrophyIcon,
 } from "@/components/ui";
-import { useLibraryStore } from "@/store/useLibraryStore";
 import type { AchievementItem } from "@/types/models";
 import type { AchievementSort } from "./AchievementsView";
 
@@ -51,8 +50,6 @@ export const AchievementListPanel: React.FC<AchievementListPanelProps> = ({
   onColumnsChange,
   onToggleItem,
 }) => {
-  const uiDensity = useLibraryStore((s) => s.uiDensity);
-  const compact = uiDensity === "compact";
   const gridRef = useRef<HTMLDivElement | null>(null);
   const focusedTileRef = useRef<HTMLButtonElement | null>(null);
   const filterStripRef = useRef<HTMLDivElement | null>(null);
@@ -222,27 +219,21 @@ export const AchievementListPanel: React.FC<AchievementListPanelProps> = ({
                   type="button"
                   style={{
                     contentVisibility: "auto",
-                    containIntrinsicSize: compact ? "auto 56px" : "auto 68px",
+                    containIntrinsicSize: "auto 62px",
                   }}
                   onClick={() => {
                     onFocusTile(index);
                     void onToggleItem(ach.id);
                   }}
                   title="Click to toggle unlocked status"
-                  className={`group flex cursor-pointer items-center gap-3.5 border-b border-slate-900/[0.06] px-2.5 text-left transition-colors dark:border-white/[0.06] ${
-                    compact ? "py-2" : "py-3"
-                  } ${
+                  className={`group flex cursor-pointer items-center gap-3.5 border-b border-slate-900/[0.06] px-2.5 py-2.5 text-left transition-colors dark:border-white/[0.06] ${
                     isTileFocused
                       ? "rounded-[6px] border-transparent bg-slate-900/[0.05] ring-1 ring-slate-900/60 dark:border-transparent dark:bg-white/[0.06] dark:ring-white/70"
                       : "hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.03]"
                   }`}
                 >
                   {/* Left: achievement icon */}
-                  <div
-                    className={`relative shrink-0 overflow-hidden rounded-[6px] bg-slate-200/70 dark:bg-white/[0.06] ${
-                      compact ? "h-9 w-9" : "h-11 w-11"
-                    }`}
-                  >
+                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[6px] bg-slate-200/70 dark:bg-white/[0.06]">
                     {ach.iconUrl ? (
                       <img
                         src={ach.iconUrl}

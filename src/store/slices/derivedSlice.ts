@@ -11,7 +11,7 @@ export type DerivedSlice = Pick<
 
 export const createDerivedSlice: StoreSlice<DerivedSlice> = (_set, get) => ({
   getFilterTabs: () => {
-    const { games, categories } = get();
+    const { games, categories, activeTabId } = get();
     const pcCount = games.filter(
       (g) => !g.emulatorId && g.platform.trim().toLowerCase() === "pc"
     ).length;
@@ -27,18 +27,19 @@ export const createDerivedSlice: StoreSlice<DerivedSlice> = (_set, get) => ({
         kind: "favorites",
         count: games.filter((g) => g.isFavorite).length,
       },
-      { id: "pc-games", label: "PC GAMES", kind: "pc", count: pcCount },
-      { id: "emulators", label: "EMULATORS", kind: "emulators", count: emuCount },
-      {
-        id: "achievements",
-        label: "ACHIEVEMENTS",
-        kind: "achievements",
-        count: games.reduce((acc, g) => acc + (g.achievementsUnlocked || 0), 0),
-      },
     ];
 
+    if (
+      (pcCount > 0 && emuCount > 0) ||
+      activeTabId === "pc-games" ||
+      activeTabId === "emulators"
+    ) {
+      tabs.push({ id: "pc-games", label: "PC GAMES", kind: "pc", count: pcCount });
+      tabs.push({ id: "emulators", label: "EMULATORS", kind: "emulators", count: emuCount });
+    }
+
     const recentCount = games.filter((g) => Boolean(g.lastPlayed)).length;
-    if (recentCount > 0) {
+    if (recentCount > 0 || activeTabId === "recent") {
       tabs.push({
         id: "recent",
         label: "RECENT",
@@ -57,19 +58,21 @@ export const createDerivedSlice: StoreSlice<DerivedSlice> = (_set, get) => ({
     const sortedPlatforms = Array.from(platformCounts.entries()).sort((a, b) =>
       a[0].localeCompare(b[0])
     );
-    for (const [platform, count] of sortedPlatforms) {
-      tabs.push({
-        id: `platform:${platform}`,
-        label: platform.toUpperCase(),
-        kind: "platform",
-        value: platform,
-        count,
-      });
+    if (sortedPlatforms.length >= 2 || activeTabId.startsWith("platform:")) {
+      for (const [platform, count] of sortedPlatforms) {
+        tabs.push({
+          id: `platform:${platform}`,
+          label: platform.toUpperCase(),
+          kind: "platform",
+          value: platform,
+          count,
+        });
+      }
     }
 
     for (const cat of categories) {
       const count = games.filter((g) => g.categoryIds.includes(cat.id)).length;
-      if (count > 0 || get().activeTabId === `category:${cat.id}`) {
+      if (count > 0 || activeTabId === `category:${cat.id}`) {
         tabs.push({
           id: `category:${cat.id}`,
           label: cat.name.toUpperCase(),
@@ -79,6 +82,13 @@ export const createDerivedSlice: StoreSlice<DerivedSlice> = (_set, get) => ({
         });
       }
     }
+
+    tabs.push({
+      id: "achievements",
+      label: "ACHIEVEMENTS",
+      kind: "achievements",
+      count: games.reduce((acc, g) => acc + (g.achievementsUnlocked || 0), 0),
+    });
 
     return tabs;
   },

@@ -27,8 +27,8 @@ export const AppContextMenu: React.FC = () => {
   return (
     <div
       style={{
-        left: Math.min(contextMenu.x, window.innerWidth - 220),
-        top: Math.min(contextMenu.y, window.innerHeight - 230),
+        left: Math.max(12, Math.min(contextMenu.x, window.innerWidth - 220)),
+        top: Math.max(12, Math.min(contextMenu.y, window.innerHeight - 280)),
       }}
       onClick={(e) => e.stopPropagation()}
       className="fixed z-50 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:border-white/[0.08] dark:bg-[#14171e] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)]"

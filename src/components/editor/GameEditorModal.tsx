@@ -168,7 +168,7 @@ export const GameEditorModal: React.FC = () => {
           ...prev,
           title: prev.title.trim() ? prev.title : title,
           coverPath: res.coverPath || prev.coverPath,
-          bannerPath: prev.bannerPath || prev.bannerPath,
+          bannerPath: res.bannerPath || prev.bannerPath,
         }));
         showToast(`Found cover via ${res.source}`, "success");
       } else {

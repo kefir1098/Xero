@@ -9,7 +9,7 @@ import {
   XeroFolderIcon,
   XeroImageIcon,
 } from "@/components/ui";
-import { api, isTauriRuntime, pickFolder, windowControls } from "@/lib/tauri";
+import { api, isTauriRuntime, pickFolder } from "@/lib/tauri";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import type {
   AutoCoverPolicy,
@@ -41,15 +41,12 @@ export const ConsoleSettingsTab: React.FC = () => {
   const setAutoCoverPolicy = useLibraryStore((s) => s.setAutoCoverPolicy);
   const bootIntroEnabled = useLibraryStore((s) => s.bootIntroEnabled);
   const setBootIntroEnabled = useLibraryStore((s) => s.setBootIntroEnabled);
-  const bootSoundEnabled = useLibraryStore((s) => s.bootSoundEnabled);
-  const setBootSoundEnabled = useLibraryStore((s) => s.setBootSoundEnabled);
+  const uiSoundsEnabled = useLibraryStore((s) => s.uiSoundsEnabled);
+  const setUiSoundsEnabled = useLibraryStore((s) => s.setUiSoundsEnabled);
   const goldbergSourceDir = useLibraryStore((s) => s.goldbergSourceDir);
   const setGoldbergSourceDir = useLibraryStore((s) => s.setGoldbergSourceDir);
-  const replayBootIntro = useLibraryStore((s) => s.replayBootIntro);
   const games = useLibraryStore((s) => s.games);
   const requestCoverLookup = useLibraryStore((s) => s.requestCoverLookup);
-  const isFullscreen = useLibraryStore((s) => s.isFullscreen);
-  const setIsFullscreen = useLibraryStore((s) => s.setIsFullscreen);
   const appDataDir = useLibraryStore((s) => s.appDataDir);
   const closeSettingsModal = useLibraryStore((s) => s.closeSettingsModal);
   const showToast = useLibraryStore((s) => s.showToast);
@@ -117,24 +114,6 @@ export const ConsoleSettingsTab: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-2">
-      <SettingsSection title="Startup">
-        <SettingsRow title="Boot Intro" description="Play startup animation on launch">
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={replayBootIntro} className={ROW_ACTION_BTN_CLASS}>
-              Replay Intro
-            </button>
-            <Toggle
-              checked={bootIntroEnabled}
-              onToggle={() => setBootIntroEnabled(!bootIntroEnabled)}
-              title="Toggle Startup Intro"
-            />
-          </div>
-        </SettingsRow>
-        <SettingsRow title="Startup Chime">
-          <Toggle checked={bootSoundEnabled} onToggle={() => setBootSoundEnabled(!bootSoundEnabled)} />
-        </SettingsRow>
-      </SettingsSection>
-
       <SettingsSection
         title="Achievements"
         footer={
@@ -236,7 +215,7 @@ export const ConsoleSettingsTab: React.FC = () => {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Library & Performance">
+      <SettingsSection title="Artwork">
         <SettingsRow title="Cover Finder" description="Auto-fetch missing box art">
           <select
             value={autoCoverPolicy}
@@ -268,7 +247,7 @@ export const ConsoleSettingsTab: React.FC = () => {
               className={ROW_ACTION_BTN_CLASS}
             >
               <XeroImageIcon className="h-3.5 w-3.5 text-xero-accent" />
-              <span>Upgrade to HD ({games.length})</span>
+              <span>Refresh HD ({games.length})</span>
             </button>
             <button
               type="button"
@@ -284,26 +263,36 @@ export const ConsoleSettingsTab: React.FC = () => {
             </button>
           </div>
         </SettingsRow>
+      </SettingsSection>
 
-        <SettingsRow title="Background Mode" description="Suspend UI animations while playing">
+      <SettingsSection title="Behavior">
+        <SettingsRow title="Minimize on Launch" description="Minimize XERO while a game is running">
           <Toggle checked={minimizeOnLaunch} onToggle={() => setMinimizeOnLaunch(!minimizeOnLaunch)} />
         </SettingsRow>
 
-        <SettingsRow title="Fullscreen Mode" description="F11 / Alt+Enter">
-          <button
-            type="button"
-            onClick={async () => setIsFullscreen(await windowControls.toggleFullscreen())}
-            className={ROW_ACTION_BTN_CLASS}
-          >
-            {isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
-          </button>
+        <SettingsRow title="Startup Intro" description="Play boot animation on launch">
+          <Toggle
+            checked={bootIntroEnabled}
+            onToggle={() => setBootIntroEnabled(!bootIntroEnabled)}
+            title="Toggle Startup Intro"
+          />
         </SettingsRow>
 
+        <SettingsRow title="Navigation Sounds" description="Subtle mechanical ticks when navigating">
+          <Toggle
+            checked={uiSoundsEnabled}
+            onToggle={() => setUiSoundsEnabled(!uiSoundsEnabled)}
+            title="Toggle Navigation Sounds"
+          />
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Data">
         <SettingsRow
-          title="Storage Location"
+          title="App Data Folder"
           description={
             <span className="block truncate font-mono text-[11px]">
-              {appDataDir || "%APPDATA%\\AuroraDesk"}
+              {appDataDir || "%APPDATA%\\XERO"}
             </span>
           }
         >

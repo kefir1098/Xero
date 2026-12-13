@@ -248,62 +248,64 @@ export const TopFilterBar: React.FC<TopFilterBarProps> = ({ searchInputRef }) =>
 
       {/* Right: calm utility icons, clock numerals, and inline frameless window controls */}
       <div className="flex shrink-0 items-center gap-1">
-        {/* Search */}
-        <div
-          className={`relative flex items-center transition-all duration-200 ${
-            searchExpanded ? "w-44" : "w-7"
-          }`}
-        >
-          {searchExpanded ? (
-            <>
-              <XeroSearchIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onBlur={() => {
-                  if (!searchQuery) setSearchExpanded(false);
-                }}
-                placeholder="Search..."
-                className="h-7 w-full rounded-[6px] border border-slate-200 bg-white pl-8 pr-6 text-xs text-slate-800 placeholder-slate-400 focus:border-xero-accent focus:outline-none dark:border-white/[0.10] dark:bg-[#14171e] dark:text-slate-100 dark:placeholder-slate-500"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSearchExpanded(false);
-                }}
-                className="absolute right-1.5 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                title="Close Search"
-              >
-                <XeroCloseIcon className="h-3.5 w-3.5" />
-              </button>
-            </>
-          ) : (
-            <>
-              <input
-                ref={searchInputRef}
-                type="text"
-                tabIndex={-1}
-                onFocus={() => setSearchExpanded(true)}
-                className="sr-only"
-                readOnly
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchExpanded(true);
-                  window.setTimeout(() => searchInputRef.current?.focus(), 20);
-                }}
-                className="xero-btn-ghost flex h-7 w-7 cursor-pointer items-center justify-center text-[#555d6b] hover:text-slate-900 dark:text-[#a2aab9] dark:hover:text-white"
-                title="Search Library (/ or Ctrl+F)"
-              >
-                <XeroSearchIcon className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+        {/* Search (hidden in Achievements view which has its own filter box) */}
+        {activeTabId !== "achievements" && (
+          <div
+            className={`relative flex items-center transition-all duration-200 ${
+              searchExpanded ? "w-44" : "w-7"
+            }`}
+          >
+            {searchExpanded ? (
+              <>
+                <XeroSearchIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onBlur={() => {
+                    if (!searchQuery) setSearchExpanded(false);
+                  }}
+                  placeholder="Search..."
+                  className="h-7 w-full rounded-[6px] border border-slate-200 bg-white pl-8 pr-6 text-xs text-slate-800 placeholder-slate-400 focus:border-xero-accent focus:outline-none dark:border-white/[0.10] dark:bg-[#14171e] dark:text-slate-100 dark:placeholder-slate-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSearchExpanded(false);
+                  }}
+                  className="absolute right-1.5 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  title="Close Search"
+                >
+                  <XeroCloseIcon className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  tabIndex={-1}
+                  onFocus={() => setSearchExpanded(true)}
+                  className="sr-only"
+                  readOnly
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchExpanded(true);
+                    window.setTimeout(() => searchInputRef.current?.focus(), 20);
+                  }}
+                  className="xero-btn-ghost flex h-7 w-7 cursor-pointer items-center justify-center text-[#555d6b] hover:text-slate-900 dark:text-[#a2aab9] dark:hover:text-white"
+                  title="Search Library (/ or Ctrl+F)"
+                >
+                  <XeroSearchIcon className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {/* View Toggle (Shelf / Grid) */}
         {activeTabId !== "achievements" && (

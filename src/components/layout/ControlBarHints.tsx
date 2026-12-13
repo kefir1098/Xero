@@ -132,18 +132,29 @@ export const ControlBarHints: React.FC = () => {
 
   return (
     <footer className="relative z-30 flex w-full shrink-0 items-center justify-center gap-7 px-6 pb-4 pt-1 opacity-75 transition-opacity hover:opacity-100 md:gap-9">
-      {hints.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          onClick={item.onClick}
-          title={item.shortcutTip}
-          className="group flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[#3b414d] transition-colors hover:text-black dark:text-[#c5ccd9] dark:hover:text-white"
-        >
-          <ControllerButtonCap slot={item.slot} isPS={isPS} />
-          <span className="xero-hint-label">{item.label}</span>
-        </button>
-      ))}
+      {hints.map((item) =>
+        item.onClick ? (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            title={item.shortcutTip}
+            className="group flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[#3b414d] transition-colors hover:text-black dark:text-[#c5ccd9] dark:hover:text-white"
+          >
+            <ControllerButtonCap slot={item.slot} isPS={isPS} />
+            <span className="xero-hint-label">{item.label}</span>
+          </button>
+        ) : (
+          <div
+            key={item.label}
+            title={item.shortcutTip}
+            className="flex items-center gap-2 text-[12.5px] font-medium text-[#3b414d] dark:text-[#c5ccd9]"
+          >
+            <ControllerButtonCap slot={item.slot} isPS={isPS} />
+            <span className="xero-hint-label">{item.label}</span>
+          </div>
+        )
+      )}
     </footer>
   );
 };

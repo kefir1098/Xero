@@ -14,8 +14,6 @@ interface AchievementStatusPanelProps {
   isSteamDetected: boolean;
   isConsoleRom: boolean;
   fetchingRemote: boolean;
-  confirmCatalogLookup: boolean;
-  onSetConfirmCatalogLookup: (value: boolean) => void;
   onLoadAchievements: (allowTitleLookup: boolean) => void;
   onImportFromFile: () => void;
   showAutoTracking: boolean;
@@ -39,8 +37,6 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
   isSteamDetected,
   isConsoleRom,
   fetchingRemote,
-  confirmCatalogLookup,
-  onSetConfirmCatalogLookup,
   onLoadAchievements,
   onImportFromFile,
   showAutoTracking,
@@ -62,105 +58,91 @@ export const AchievementStatusPanel: React.FC<AchievementStatusPanelProps> = ({
         {subtitle}
       </p>
 
-      {!confirmCatalogLookup ? (
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          {isSteamDetected ? (
-            <>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {isSteamDetected ? (
+          <>
+            <button
+              type="button"
+              disabled={fetchingRemote}
+              onClick={() => void onLoadAchievements(false)}
+              className={PRIMARY_PILL}
+            >
+              {fetchingRemote ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>LOADING...</span>
+                </>
+              ) : (
+                <>
+                  <XeroDownloadIcon className="h-3.5 w-3.5" />
+                  <span>LOAD STEAM</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={fetchingRemote}
+              onClick={() => void onImportFromFile()}
+              className={SECONDARY_PILL}
+            >
+              <XeroImportIcon className="h-3.5 w-3.5 text-xero-accent" />
+              <span>LOAD FILE</span>
+            </button>
+
+            {showAutoTracking && (
+              <AutoTrackingButton
+                active={autoTrackingActive}
+                busy={autoTrackingBusy}
+                disabled={fetchingRemote}
+                onClick={onAutoTracking}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={fetchingRemote}
+              onClick={() => void onImportFromFile()}
+              className={PRIMARY_PILL}
+            >
+              <XeroImportIcon className="h-3.5 w-3.5" />
+              <span>LOAD FILE</span>
+            </button>
+
+            {!isConsoleRom && (
               <button
                 type="button"
                 disabled={fetchingRemote}
-                onClick={() => void onLoadAchievements(false)}
-                className={PRIMARY_PILL}
+                onClick={() => void onLoadAchievements(true)}
+                className={SECONDARY_PILL}
               >
                 {fetchingRemote ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>LOADING...</span>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-xero-accent" />
+                    <span>SEARCHING...</span>
                   </>
                 ) : (
                   <>
-                    <XeroDownloadIcon className="h-3.5 w-3.5" />
-                    <span>LOAD STEAM</span>
+                    <XeroSearchIcon className="h-3.5 w-3.5 text-xero-accent" />
+                    <span>SEARCH STEAM</span>
                   </>
                 )}
               </button>
+            )}
 
-              <button
-                type="button"
+            {showAutoTracking && (
+              <AutoTrackingButton
+                active={autoTrackingActive}
+                busy={autoTrackingBusy}
                 disabled={fetchingRemote}
-                onClick={() => void onImportFromFile()}
-                className={SECONDARY_PILL}
-              >
-                <XeroImportIcon className="h-3.5 w-3.5 text-xero-accent" />
-                <span>LOAD FILE</span>
-              </button>
-
-              {showAutoTracking && (
-                <AutoTrackingButton
-                  active={autoTrackingActive}
-                  busy={autoTrackingBusy}
-                  disabled={fetchingRemote}
-                  onClick={onAutoTracking}
-                />
-              )}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                disabled={fetchingRemote}
-                onClick={() => void onImportFromFile()}
-                className={PRIMARY_PILL}
-              >
-                <XeroImportIcon className="h-3.5 w-3.5" />
-                <span>LOAD FILE</span>
-              </button>
-
-              {!isConsoleRom && (
-                <button
-                  type="button"
-                  disabled={fetchingRemote}
-                  onClick={() => onSetConfirmCatalogLookup(true)}
-                  className={SECONDARY_PILL}
-                >
-                  <XeroSearchIcon className="h-3.5 w-3.5 text-xero-accent" />
-                  <span>SEARCH STEAM</span>
-                </button>
-              )}
-
-              {showAutoTracking && (
-                <AutoTrackingButton
-                  active={autoTrackingActive}
-                  busy={autoTrackingBusy}
-                  disabled={fetchingRemote}
-                  onClick={onAutoTracking}
-                />
-              )}
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="mt-5 flex flex-wrap items-center gap-2.5">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Search Steam for <b>“{selectedGame.title}”</b>?
-          </span>
-          <button
-            type="button"
-            disabled={fetchingRemote}
-            onClick={() => void onLoadAchievements(true)}
-            className="xero-btn-primary inline-flex h-9 cursor-pointer items-center px-5 text-[11px] font-extrabold tracking-wider uppercase text-xero-accent-fg"
-          >
-            Yes, Load
-          </button>
-          <button
-            type="button"
-            onClick={() => onSetConfirmCatalogLookup(false)}
-            className="xero-btn-secondary inline-flex h-9 cursor-pointer items-center px-4 text-[11px] font-bold"
-          >
-            Cancel
-          </button>
-        </div>
-      )}
+                onClick={onAutoTracking}
+              />
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 };

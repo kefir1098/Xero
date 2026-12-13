@@ -3,7 +3,6 @@ import { Check, Pipette, RotateCcw } from "lucide-react";
 
 import {
   cn,
-  Toggle,
   XeroCoverflowIcon,
   XeroMonitorIcon,
   XeroMoonIcon,
@@ -17,7 +16,6 @@ import {
   normalizeAccentHex,
 } from "@/lib/accent";
 import { useLibraryStore } from "@/store/useLibraryStore";
-import type { UiDensity } from "@/lib/uiSound";
 import type { CoverflowStyle, ThemeMode } from "@/types/models";
 import { BackgroundSettingsSection } from "./BackgroundSettingsSection";
 import { SettingsRow, SettingsSection } from "./SettingsPrimitives";
@@ -40,10 +38,6 @@ export const AppearanceTab: React.FC = () => {
   const resetAccentColor = useLibraryStore((s) => s.resetAccentColor);
   const coverflowStyle = useLibraryStore((s) => s.coverflowStyle);
   const setCoverflowStyle = useLibraryStore((s) => s.setCoverflowStyle);
-  const uiDensity = useLibraryStore((s) => s.uiDensity);
-  const setUiDensity = useLibraryStore((s) => s.setUiDensity);
-  const uiSoundsEnabled = useLibraryStore((s) => s.uiSoundsEnabled);
-  const setUiSoundsEnabled = useLibraryStore((s) => s.setUiSoundsEnabled);
 
   const [hexDraft, setHexDraft] = useState(accentColor.toUpperCase());
 
@@ -73,10 +67,6 @@ export const AppearanceTab: React.FC = () => {
     { id: "light", label: "Light", Icon: XeroSunIcon },
     { id: "dark", label: "Dark", Icon: XeroMoonIcon },
     { id: "system", label: "System", Icon: XeroMonitorIcon },
-  ];
-  const densities: Array<{ id: UiDensity; label: string }> = [
-    { id: "comfortable", label: "Comfortable" },
-    { id: "compact", label: "Compact" },
   ];
   const coverflows: Array<{ id: CoverflowStyle; label: string; Icon: typeof XeroShelfIcon }> = [
     { id: "xero", label: "3D Cases", Icon: XeroShelfIcon },
@@ -186,25 +176,10 @@ export const AppearanceTab: React.FC = () => {
         segmentBtn={segmentBtn}
       />
 
-      <SettingsSection title="Interface">
-        <SettingsRow title="Layout Density">
-          <div className={SEGMENTED_SHELL}>
-            {densities.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setUiDensity(id)}
-                className={segmentBtn(uiDensity === id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </SettingsRow>
-
+      <SettingsSection title="Library Shelf">
         <SettingsRow
           title="Coverflow Style"
-          description="Choose between XERO 3D keep-cases with optical disc or the flat Aurora cover strip"
+          description="Choose between 3D keep-cases with optical disc or the flat Aurora cover strip"
         >
           <div className={SEGMENTED_SHELL}>
             {coverflows.map(({ id, label, Icon }) => (
@@ -219,17 +194,6 @@ export const AppearanceTab: React.FC = () => {
               </button>
             ))}
           </div>
-        </SettingsRow>
-
-        <SettingsRow
-          title="Navigation Sounds"
-          description="Subtle mechanical ticks when moving focus or switching tabs"
-        >
-          <Toggle
-            checked={uiSoundsEnabled}
-            onToggle={() => setUiSoundsEnabled(!uiSoundsEnabled)}
-            title="Toggle Navigation Sounds"
-          />
         </SettingsRow>
       </SettingsSection>
     </div>

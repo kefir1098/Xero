@@ -9,7 +9,7 @@ import type {
 } from "@/types/models";
 import { normalizeAccentHex, readSavedAccentColor } from "@/lib/accent";
 import { readSavedThemeMode } from "@/lib/theme";
-import { readSavedUiDensity, readSavedUiSounds, type UiDensity } from "@/lib/uiSound";
+import { readSavedUiSounds } from "@/lib/uiSound";
 
 const hasStorage = typeof localStorage !== "undefined";
 const readStr = (key: string, fallback = "") =>
@@ -31,7 +31,6 @@ export const savedCoverPolicy: AutoCoverPolicy = (() => {
   return raw === "always" || raw === "never" || raw === "ask" ? raw : "ask";
 })();
 export const savedBootIntro: boolean = readBool("xero.bootIntroEnabled", true);
-export const savedBootSound: boolean = readBool("xero.bootSoundEnabled", true);
 export const savedGoldbergSourceDir: string = readStr("xero.goldbergSourceDir");
 export const savedThemeMode: ThemeMode = readSavedThemeMode();
 export const savedAccentColor: string = readSavedAccentColor();
@@ -48,7 +47,6 @@ export const savedBackgroundColor: string =
   normalizeAccentHex(readStr("xero.backgroundColor")) ?? "#111624";
 export const savedBackgroundBlur: number = readNum("xero.backgroundBlur", 16, 0, 40);
 export const savedBackgroundDim: number = readNum("xero.backgroundDim", 60, 0, 85);
-export const savedUiDensity: UiDensity = readSavedUiDensity();
 export const savedUiSounds: boolean = readSavedUiSounds();
 
 export const bootGuards = { promptedMissingOnBoot: false };

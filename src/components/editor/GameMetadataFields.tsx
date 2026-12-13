@@ -1,5 +1,5 @@
-import React from "react";
-import { Check } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 
 import { cn, TEXT_INPUT_CLASS, XeroFolderIcon } from "@/components/ui";
 import type { Category, EmulatorProfile, UpsertGamePayload } from "@/types/models";
@@ -26,6 +26,15 @@ const Field: React.FC<{ label: string; className?: string; children: React.React
   </div>
 );
 
+const hasSecondaryDetails = (form: UpsertGamePayload) =>
+  Boolean(
+    form.releaseYear ||
+      form.genre.trim() ||
+      form.workingDir.trim() ||
+      form.launchArgs.trim() ||
+      form.description.trim()
+  );
+
 /** Right column of the game editor: executable path and metadata fields. */
 export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
   form,
@@ -37,6 +46,13 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
   onEmulatorChange,
   onToggleCategory,
 }) => {
+  const [showMore, setShowMore] = useState(() => hasSecondaryDetails(form));
+
+  useEffect(() => {
+    setShowMore(hasSecondaryDetails(form));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.id]);
+
   const inp = (extra?: string) => cn(TEXT_INPUT_CLASS, "mt-1.5 w-full px-3.5 py-2", extra);
 
   return (
@@ -62,33 +78,18 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
         </div>
       </Field>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="Display Title *" className="sm:col-span-2">
-          <input
-            type="text"
-            required
-            value={form.title}
-            onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-            placeholder="Hades"
-            className={inp("text-sm font-medium text-slate-900 dark:text-white")}
-          />
-        </Field>
-        <Field label="Release Year">
-          <input
-            type="number"
-            min={1970}
-            max={2100}
-            value={form.releaseYear ?? ""}
-            onChange={(e) =>
-              setForm((p) => ({ ...p, releaseYear: e.target.value ? Number(e.target.value) : null }))
-            }
-            placeholder="2020"
-            className={inp("text-sm text-slate-900 dark:text-white")}
-          />
-        </Field>
-      </div>
+      <Field label="Display Title *">
+        <input
+          type="text"
+          required
+          value={form.title}
+          onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+          placeholder="Hades"
+          className={inp("text-sm font-medium text-slate-900 dark:text-white")}
+        />
+      </Field>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Launch Mode / Emulator">
           <select
             value={form.emulatorId ?? ""}
@@ -103,53 +104,13 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
             ))}
           </select>
         </Field>
-        <Field label="Platform Badge">
+        <Field label="Platform">
           <input
             type="text"
             value={form.platform}
             onChange={(e) => setForm((p) => ({ ...p, platform: e.target.value }))}
             placeholder="PC, PlayStation 2, Xbox 360..."
             className={inp("text-slate-800 dark:text-slate-100")}
-          />
-        </Field>
-        <Field label="Genre">
-          <input
-            type="text"
-            value={form.genre}
-            onChange={(e) => setForm((p) => ({ ...p, genre: e.target.value }))}
-            placeholder="Roguelike, Action RPG..."
-            className={inp("text-slate-800 dark:text-slate-100")}
-          />
-        </Field>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Working Directory (Optional)">
-          <div className="mt-1.5 flex gap-1.5">
-            <input
-              type="text"
-              value={form.workingDir}
-              onChange={(e) => setForm((p) => ({ ...p, workingDir: e.target.value }))}
-              placeholder="Defaults to game folder"
-              className={cn(TEXT_INPUT_CLASS, "flex-1 px-3 py-2 font-mono text-slate-700 dark:text-slate-200")}
-            />
-            <button
-              type="button"
-              onClick={onBrowseWorkingDir}
-              className="xero-btn-secondary cursor-pointer px-2.5"
-              title="Select Working Directory"
-            >
-              <XeroFolderIcon className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </Field>
-        <Field label="Extra CLI Arguments (Optional)">
-          <input
-            type="text"
-            value={form.launchArgs}
-            onChange={(e) => setForm((p) => ({ ...p, launchArgs: e.target.value }))}
-            placeholder="-fullscreen -skipintro"
-            className={inp("px-3 font-mono text-slate-700 dark:text-slate-200")}
           />
         </Field>
       </div>
@@ -182,15 +143,90 @@ export const GameMetadataFields: React.FC<GameMetadataFieldsProps> = ({
         </Field>
       )}
 
-      <Field label="Description">
-        <textarea
-          rows={3}
-          value={form.description}
-          onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-          placeholder="Notes, synopsis, controller settings..."
-          className={inp("resize-none leading-relaxed text-slate-700 dark:text-slate-200")}
-        />
-      </Field>
+      <div className="border-t border-slate-200/80 pt-3 dark:border-white/[0.08]">
+        <button
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+        >
+          {showMore ? (
+            <ChevronDown className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5" />
+          )}
+          <span>More Details &amp; Launch Options</span>
+        </button>
+
+        {showMore && (
+          <div className="mt-4 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Release Year">
+                <input
+                  type="number"
+                  min={1970}
+                  max={2100}
+                  value={form.releaseYear ?? ""}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, releaseYear: e.target.value ? Number(e.target.value) : null }))
+                  }
+                  placeholder="2020"
+                  className={inp("text-sm text-slate-900 dark:text-white")}
+                />
+              </Field>
+              <Field label="Genre">
+                <input
+                  type="text"
+                  value={form.genre}
+                  onChange={(e) => setForm((p) => ({ ...p, genre: e.target.value }))}
+                  placeholder="Roguelike, Action RPG..."
+                  className={inp("text-slate-800 dark:text-slate-100")}
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Working Directory (Optional)">
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={form.workingDir}
+                    onChange={(e) => setForm((p) => ({ ...p, workingDir: e.target.value }))}
+                    placeholder="Defaults to game folder"
+                    className={cn(TEXT_INPUT_CLASS, "flex-1 px-3 py-2 font-mono text-slate-700 dark:text-slate-200")}
+                  />
+                  <button
+                    type="button"
+                    onClick={onBrowseWorkingDir}
+                    className="xero-btn-secondary cursor-pointer px-2.5"
+                    title="Select Working Directory"
+                  >
+                    <XeroFolderIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </Field>
+              <Field label="Extra CLI Arguments (Optional)">
+                <input
+                  type="text"
+                  value={form.launchArgs}
+                  onChange={(e) => setForm((p) => ({ ...p, launchArgs: e.target.value }))}
+                  placeholder="-fullscreen -skipintro"
+                  className={inp("px-3 font-mono text-slate-700 dark:text-slate-200")}
+                />
+              </Field>
+            </div>
+
+            <Field label="Description">
+              <textarea
+                rows={3}
+                value={form.description}
+                onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                placeholder="Notes, synopsis, controller settings..."
+                className={inp("resize-none leading-relaxed text-slate-700 dark:text-slate-200")}
+              />
+            </Field>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

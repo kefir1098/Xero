@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Terminal } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ChevronDown, ChevronRight, Terminal } from "lucide-react";
 import {
   Button,
   XeroChevronRightIcon,
@@ -49,10 +49,24 @@ export const QuickDetailsDrawer: React.FC = () => {
 
   // First click on Remove switches to an inline "are you sure?" row.
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showFileInfo, setShowFileInfo] = useState(false);
 
   const game = getFocusedGame();
   const bannerUrl = useArtworkUrl(game ? game.bannerPath || game.coverPath : "");
+
+  useEffect(() => {
+    setShowFileInfo(false);
+    setConfirmDelete(false);
+  }, [game?.id, isDetailsOpen]);
+
   if (!isDetailsOpen || !game) return null;
+
+  const metadataCells = [
+    { label: "Playtime", value: formatPlaytime(game.playtimeSeconds), extra: "uppercase tracking-wide" },
+    { label: "Last Played", value: formatLastPlayed(game.lastPlayed) },
+    ...(game.releaseYear ? [{ label: "Release Year", value: game.releaseYear }] : []),
+    ...(game.genre.trim() ? [{ label: "Genre", value: game.genre.trim(), extra: "truncate" }] : []),
+  ];
 
   // Resolve relations and a deterministic fallback theme for the banner.
   const emulator = game.emulatorId
@@ -196,12 +210,7 @@ export const QuickDetailsDrawer: React.FC = () => {
         {/* Clean divider-separated metadata list + overview + paths. */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-slate-200/80 py-3.5 dark:border-white/[0.07]">
-            {[
-              { label: "Playtime", value: formatPlaytime(game.playtimeSeconds), extra: "uppercase tracking-wide" },
-              { label: "Last Played", value: formatLastPlayed(game.lastPlayed) },
-              { label: "Release Year", value: game.releaseYear ?? "—" },
-              { label: "Genre", value: game.genre || "—", extra: "truncate" },
-            ].map((cell) => (
+            {metadataCells.map((cell) => (
               <div key={cell.label}>
                 <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
                   {cell.label}
@@ -256,14 +265,16 @@ export const QuickDetailsDrawer: React.FC = () => {
             )}
           </button>
 
-          <div>
-            <h3 className="text-[11px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-              Overview
-            </h3>
-            <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              {game.description || "No description."}
-            </p>
-          </div>
+          {game.description.trim() && (
+            <div>
+              <h3 className="text-[11px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                Overview
+              </h3>
+              <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {game.description}
+              </p>
+            </div>
+          )}
 
           {assignedCategories.length > 0 && (
             <div>
@@ -283,38 +294,55 @@ export const QuickDetailsDrawer: React.FC = () => {
             </div>
           )}
 
-          <div className="space-y-3 rounded-lg border border-slate-200/90 bg-slate-100/75 p-4 dark:border-white/[0.07] dark:bg-[#101319]">
-            <div>
-              <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                Target File Path
-              </div>
-              <div className="mt-1 break-all font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                {game.executablePath}
-              </div>
-            </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowFileInfo((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-slate-400 transition-colors hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+            >
+              {showFileInfo ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
+              )}
+              <span>File &amp; Launch Info</span>
+            </button>
 
-            {game.workingDir && (
-              <div>
-                <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                  Working Directory
+            {showFileInfo && (
+              <div className="mt-2.5 space-y-3 rounded-lg border border-slate-200/90 bg-slate-100/75 p-4 dark:border-white/[0.07] dark:bg-[#101319]">
+                <div>
+                  <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                    Target File Path
+                  </div>
+                  <div className="mt-1 break-all font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                    {game.executablePath}
+                  </div>
                 </div>
-                <div className="mt-1 break-all font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  {game.workingDir}
-                </div>
-              </div>
-            )}
 
-            {(game.launchArgs || emulator) && (
-              <div>
-                <div className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                  <Terminal className="h-3 w-3" />
-                  <span>Launch Arguments</span>
-                </div>
-                <div className="mt-1 break-all font-mono text-[11px] text-xero-accent-text dark:text-xero-accent-text-dark">
-                  {emulator
-                    ? `${emulator.argsTemplate} ${game.launchArgs}`.trim()
-                    : game.launchArgs}
-                </div>
+                {game.workingDir && (
+                  <div>
+                    <div className="text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                      Working Directory
+                    </div>
+                    <div className="mt-1 break-all font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {game.workingDir}
+                    </div>
+                  </div>
+                )}
+
+                {(game.launchArgs || emulator) && (
+                  <div>
+                    <div className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
+                      <Terminal className="h-3 w-3" />
+                      <span>Launch Arguments</span>
+                    </div>
+                    <div className="mt-1 break-all font-mono text-[11px] text-xero-accent-text dark:text-xero-accent-text-dark">
+                      {emulator
+                        ? `${emulator.argsTemplate} ${game.launchArgs}`.trim()
+                        : game.launchArgs}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

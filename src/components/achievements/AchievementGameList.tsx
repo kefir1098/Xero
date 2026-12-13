@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from "react";
 
 import { CoverCard } from "@/components/library/CoverCard";
 import { XeroSyncIcon } from "@/components/ui";
-import { useLibraryStore } from "@/store/useLibraryStore";
 import type { GameRecord } from "@/types/models";
 
 interface AchievementGameListProps {
@@ -10,8 +9,6 @@ interface AchievementGameListProps {
   selectedGameId: string | null;
   onSelect: (gameId: string) => void;
   zoneActive?: boolean;
-  totalUnlockedAll?: number;
-  totalPossibleAll?: number;
   unloadedCount: number;
   syncingAll: boolean;
   syncProgress: { current: number; total: number } | null;
@@ -29,16 +26,12 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
   selectedGameId,
   onSelect,
   zoneActive = false,
-  totalUnlockedAll = 0,
-  totalPossibleAll = 0,
   unloadedCount,
   syncingAll,
   syncProgress,
   disabled = false,
   onSyncAll,
 }) => {
-  const uiDensity = useLibraryStore((s) => s.uiDensity);
-  const compact = uiDensity === "compact";
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -51,13 +44,8 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
   return (
     <aside className="flex min-h-0 w-full shrink-0 flex-col lg:w-[240px] lg:border-r lg:border-slate-900/[0.06] lg:pr-4 xl:w-[256px] dark:lg:border-white/[0.07]">
       <div className="flex items-center justify-between gap-2 px-2 pb-2.5">
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] uppercase text-slate-400 dark:text-slate-500">
-          <span>Library ({games.length})</span>
-          {totalPossibleAll > 0 && (
-            <span className="truncate font-semibold tabular-nums text-slate-400/80 dark:text-slate-500">
-              · {totalUnlockedAll}/{totalPossibleAll}
-            </span>
-          )}
+        <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-slate-400 dark:text-slate-500">
+          Games ({games.length})
         </div>
 
         {(unloadedCount > 0 || syncingAll) && (
@@ -99,9 +87,7 @@ export const AchievementGameList: React.FC<AchievementGameListProps> = ({
               ref={active ? activeButtonRef : undefined}
               type="button"
               onClick={() => onSelect(game.id)}
-              className={`group box-border relative flex w-full cursor-pointer items-center gap-3 rounded-[6px] pr-3 pl-4 text-left transition-colors duration-150 ${
-                compact ? "py-1.5" : "py-2.5"
-              } ${
+              className={`group box-border relative flex w-full cursor-pointer items-center gap-3 rounded-[6px] py-2 pr-3 pl-4 text-left transition-colors duration-150 ${
                 active
                   ? zoneActive
                     ? "bg-slate-900/[0.07] dark:bg-white/[0.07]"

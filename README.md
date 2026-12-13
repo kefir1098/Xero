@@ -9,11 +9,11 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![Rust](https://img.shields.io/badge/Rust-SQLite-DEA584?style=flat-square&logo=rust&logoColor=black)](https://www.rust-lang.org)
 
-[Showcase](#-screenshots) • [Features](#-features) • [Controls](#-controls) • [Achievements](#-achievement-tracking) • [Getting Started](#-getting-started) • [Architecture](#-project-architecture)
+[Screenshots](#screenshots) • [Features](#features) • [Controls](#controls) • [Achievement Tracking](#achievement-tracking) • [Getting Started](#getting-started) • [Project Architecture](#project-architecture)
 
 <br />
 
-![XERO 3D Coverflow Shelf](screenshots/coverflow.png)
+![XERO 3D Cases Coverflow Shelf](screenshots/coverflow-3d.png)
 
 </div>
 
@@ -21,34 +21,45 @@
 
 ## Screenshots
 
-| 3D Coverflow Shelf | Alternate Shelf Capture |
+| 3D Cases Coverflow (Dark) | Aurora Strip & Game Art Backdrop |
 | :---: | :---: |
-| ![XERO 3D Coverflow Shelf](screenshots/coverflow.png) | ![XERO Coverflow View](screenshots/as.png) |
+| ![3D Cases Coverflow](screenshots/coverflow-3d.png) | ![Aurora Strip with Game Art Backdrop](screenshots/aurora-strip.png) |
 
-> [!TIP]
-> You can drop updated captures of **Dark Mode**, **Achievements Hub**, and **Appearance Settings** into [`screenshots/`](screenshots/) and link them in the table above after launching the latest build.
+| Light Mode | Clean Grid View |
+| :---: | :---: |
+| ![XERO Light Mode](screenshots/light-mode.png) | ![Clean Grid View](screenshots/grid-view.png) |
+
+| Achievements Hub | Quick Details Drawer |
+| :---: | :---: |
+| ![Achievements Hub](screenshots/achievements.png) | ![Quick Details Drawer](screenshots/details-drawer.png) |
+
+<p align="center">
+  <img src="screenshots/settings-appearance.png" alt="Appearance & Background Customization Settings" width="85%" />
+  <br />
+  <sub><b>Appearance & Background Customization</b> — Theme mode, live accent color picker, stage backdrop presets, and coverflow style switcher</sub>
+</p>
 
 ---
 
 ## Features
 
 ### Library, Visuals & Customization
-* **Hinged 3D Keep-Cases × Aurora Horizon Shelf** — Hardware-accelerated 3D coverflow ribbon with critically damped spring scrolling, physical keep-cases whose front cover hinges open along the spine to slide out a spinning optical disc on focus/launch, cursor glare, mirrored floor reflections directly beneath each case, and instant toggle to a clean 2D grid (`V`).
-* **Accent-Tinted Aurora Backdrop & Horizon Floor** — Blends per-game extracted color washes with flowing accent-tinted SVG aurora ribbons and a glossy shelf floor plane across both Light and Dark modes.
-* **Live Accent Color Picker & Theme Modes** — Supports `Light`, `Dark`, and `System` color modes plus a real-time accent customizer (8 curated console presets, native HTML color picker, hex input, and WCAG-checked contrast tokens).
-* **Unified Console HUD & Tactile Feedback** — Clean top filter tabs with a gliding accent underline, centered game title + chamfered `LAUNCH` button, a full-width docked bottom console bar (`Launch`, `View`/`Back`, `Favorite`, `Details`, `Achievements`, `Settings`), configurable **Layout Density** (`Comfortable` / `Compact`), directional tab transitions (`prefers-reduced-motion` aware), and toggleable WebAudio **Navigation Sounds** + boot chime.
-* **Offline-First Cover Finder** — Checks adjacent local folder artwork first, then falls back to **Steam, GOG, Libretro, and Wikipedia**. Supports configurable download policies (`ask` / `always` / `never`), batch confirmation, and strict HTTPS host allowlists + magic-byte raster validation.
+* **Dual Coverflow Shelves + Clean Grid** — Switch anytime in Settings between **3D Cases** (physical keep-cases whose front cover hinges open to slide out a spinning optical disc on focus/launch, cursor glare, and floor reflections) and the flat **Aurora Strip** with mirrored floor reflections, or toggle instant **Clean Grid View** (`V`) with a compact quick-launch footer bar.
+* **Customizable Stage Backdrops** — Choose between **Aurora** (flowing accent-tinted ribbons over extracted cover washes), **Game Art** (blends each game's banner or auto-blurred portrait cover with a contrast vignette), **Image** (custom wallpaper with blur/dim sliders), **Solid** (preset swatches or hex/color picker), and **Minimal**.
+* **Themes & Live Accent Color Picker** — `Light`, `Dark`, and `System` color modes paired with 8 console accent presets, a native color picker, custom hex input, and contrast-checked foreground/text tokens.
+* **Clean, Decluttered Console UI** — Smart top navigation tabs (`PC Games` / `Emulators` / per-platform tabs appear automatically only when relevant), a 4-tab Settings modal (`Library`, `Emulators`, `Appearance`, `General`), progressive disclosure for technical paths and advanced scanner/editor fields, directional tab transitions, and optional WebAudio boot intro & navigation ticks.
+* **Offline-First Cover Finder** — Checks local folder artwork first, then falls back to **Steam, GOG, Libretro, and Wikipedia**. Supports configurable download policies (`ask` / `always` / `never`), editable per-title batch search prompts, and strict HTTPS allowlists + raster validation.
 
 ### Games & Emulators
-* **100% Local Storage** — All library data lives locally in SQLite (`library.db`) with managed local cover/banner asset storage. No cloud account required.
-* **Emulator Profiles & Recursive Scanner** — Built-in presets for **RetroArch, Dolphin, PCSX2, RPCS3, PPSSPP, Xenia, and Cemu** (`{rom}` CLI templates), custom emulator profiles, and multi-folder recursive scanning.
-* **Native Launching & Playtime Tracking** — Spawns games via Rust `std::process::Command`, freezes UI animations (and optionally minimizes) during active sessions, and stamps `last_played` + total playtime.
-* **Native Drag-and-Drop** — Drop `.exe`, `.lnk`, `.bat`, or ROM/ISO files anywhere onto the window to add games, or drop `.png` / `.jpg` / `.webp` images directly onto the editor's cover/banner dropzones.
+* **100% Local SQLite Storage** — All games, collections, emulator profiles, achievements, and imported cover/banner assets live locally on disk with no cloud account required.
+* **Emulator Profiles & Recursive Scanner** — Built-in presets for **RetroArch, Dolphin, PCSX2, RPCS3, PPSSPP, Xenia, and Cemu** (`{rom}` CLI templates), custom emulator profiles, collections, and multi-folder recursive scanning.
+* **Native Launching & Process Tracking** — Launches PC executables and emulator ROMs natively, tracks wrapper/child processes inside the game folder on Windows (`Toolhelp32`), freezes UI animations (and optionally minimizes) while playing, and records `last_played` + total playtime.
+* **Native Drag-and-Drop** — Drop `.exe`, `.lnk`, `.bat`, or ROM/ISO files directly onto the window to import games, or drop `.png` / `.jpg` / `.webp` artwork onto the editor's cover/banner dropzones.
 
-### Achievements & Live Notifications
-* **Achievements Hub** — Clean 2-column per-game achievement browser with `All` / `Unlocked` / `Locked` filter tabs, sort modes (`Default`, `Unlocked First`, `Rarest First`, `Most Common`, `A–Z`), search, rarity percentages, 1-click links from the Details drawer/HUD, and manual toggle for testing.
-* **Standalone Passive Watcher** — Powered by the decoupled `achievement-watcher` Rust crate (zero Tauri, SQLite, or UI dependencies). Debounces disk writes (`400 ms`), establishes silent baselines, diffs unlock transitions, resolves Steam schemas with an offline JSON cache, and queues spaced unlock notifications.
-* **Pre-Warmed Floating Popups** — Always-on-top, click-through WebView2 corner notification toast that pre-warms in the background and renders live unlock popups even when minimized or running a game.
+### Achievements & Instant In-Game Popups
+* **Achievements Hub** — Two-column per-game achievement browser with `All` / `Unlocked` / `Locked` filters, sort modes (`Default`, `Unlocked First`, `Rarest First`, `Most Common`, `A–Z`), instant search, rarity percentages, keyboard/gamepad focus navigation, and 1-click jump from the shelf HUD or Quick Details drawer.
+* **Instant In-Game Detection** — Powered by the decoupled `achievement-watcher` Rust crate (`0 ms` debounce + `75 ms` active-game polling, FNV-1a content hashing for in-place/open-handle writes, UTF-16LE/BE `.ini` decoding, and a pure-Rust Steam binary VDF parser for `UserGameStats_<userid>_<appid>.bin`), with live mid-game source discovery and cross-target deduplication.
+* **Non-Activating Always-On-Top Popups** — Pre-warmed WebView2 corner notification window using `WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE` + `SW_SHOWNOACTIVATE` targeted to the active game's monitor so unlock popups appear over fullscreen/borderless games without stealing focus.
 
 ---
 
@@ -64,9 +75,9 @@ XERO automatically switches button hints between **Xbox**, **PlayStation**, and 
 | **Toggle Favorite** | `X` / `Square` | `F` |
 | **Quick Details** | `Y` / `Triangle` | `I` |
 | **Switch Filter Tab** | `LB` / `RB` (`L1` / `R1`) | `Q` / `E`, `[` / `]`, `PgUp` / `PgDn` |
-| **Toggle 3D / Grid** | `View` / `Share` | `V` |
+| **Toggle Coverflow / Grid** | `View` / `Share` | `V` |
 | **Search** | — | `/` or `Ctrl + F` |
-| **Settings & Manager** | `Start` / `Options` | Top bar gear/console icon |
+| **Settings** | `Start` / `Options` | Top bar controller icon |
 | **Fullscreen** | — | `F11` or `Alt + Enter` |
 
 ---
@@ -74,21 +85,21 @@ XERO automatically switches button hints between **Xbox**, **PlayStation**, and 
 ## Achievement Tracking
 
 ### Watcher Modes
-Configure background monitoring in **Settings → Console Settings**:
+Configure monitoring in **Settings → General → Achievements**:
 
 | UI Mode | Crate Mode | Behavior |
 | :--- | :--- | :--- |
-| `always` *(default)* | `AlwaysOn` | Continuously monitors all registered game save/tracker paths. |
-| `running_only` | `AutoWhilePlaying` | Monitors targets only during an active game session, with a final flush on exit. |
-| `off` | `Manual` | Passive idle mode; scans only when triggered explicitly. |
+| `always` *(default)* | `AlwaysOn` | Continuously monitors all registered game save and tracker paths. |
+| `running_only` | `AutoWhilePlaying` | Monitors targets only while a game session is active, with a final flush on exit. |
+| `off` | `Manual` | Passive idle mode; scans only when triggered manually. |
 
-Auto-discovery and local parsers support **Goldberg / GSE** (`achievements.json`), **CODEX / RUNE / PLAZA / EMPRESS / OnlineFix / SmartSteamEmu** (`achievements.ini` / `steam_emu.ini` / `codex.cfg` / `rune.ini`), **Steam** (`userdata/<id>/config/librarycache/<appid>.json`), and **CSV / TXT** achievement lists.
+Auto-discovery and local parsers support **Goldberg / GSE** (`achievements.json`), **CODEX / RUNE / PLAZA / EMPRESS / OnlineFix / SmartSteamEmu** (`achievements.ini` / `steam_emu.ini` / `codex.cfg` / `rune.ini`), **Steam** (`userdata/<id>/config/librarycache/<appid>.json` + `appcache/stats/UserGameStats_<userid>_<appid>.bin`), and **CSV / TXT** achievement lists.
 
 ### Bring-Your-Own-Goldberg / CODEX (Opt-In)
 XERO ships **no emulator or DLL files**. If you already have your own local Goldberg or CODEX `steam_api(64).dll`, you can link it once:
 
-1. Open **Settings → Console Settings → Achievements** and select your local folder containing `steam_api.dll` / `steam_api64.dll`.
-2. Open a PC game in the **Achievements Hub** and click **Auto-Tracking**.
+1. Open **Settings → General → Achievements** and select your local folder containing `steam_api.dll` / `steam_api64.dll`.
+2. Open a PC game in the **Achievements** tab and click **Auto-Tracking**.
 3. Confirm the opt-in dialog. XERO will:
    * Back up each original DLL to `<name>.xero_backup` *(existing backups are never overwritten)*,
    * Copy the matching DLL from your local folder,
@@ -121,7 +132,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-Frontend & Rust verification commands:
+Verification commands:
 ```powershell
 npx tsc --noEmit                                        # TypeScript type-check
 npm run build                                           # Type-check + Vite bundle
@@ -140,6 +151,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | Steam schema cache | `%APPDATA%\AuroraDesk\achievement-schema-cache\` |
 | Goldberg / GSE saves *(watched)* | `%APPDATA%\Goldberg SteamEmu Saves\{app_id}\achievements.json`, `%APPDATA%\GSE Saves\{app_id}\achievements.json` |
 | CODEX / RUNE saves *(watched)* | `%PUBLIC%\Documents\Steam\CODEX\{app_id}\achievements.ini`, `%APPDATA%\Steam\CODEX\{app_id}\achievements.ini`, `%PROGRAMDATA%\Steam\CODEX\{app_id}\achievements.ini` |
+| Steam binary stats *(watched)* | `<SteamRoot>\appcache\stats\UserGameStats_{user_id}_{app_id}.bin` |
 | Original DLL backups | `<game folder>\steam_api(64).dll.xero_backup` |
 
 > [!NOTE]
@@ -158,7 +170,7 @@ XERO is split into a **React 19 + TypeScript + Tailwind CSS v4** frontend (`src/
 xero/
 ├─ screenshots/                  README showcase images
 ├─ src/                          Frontend (React 19 + TypeScript + Tailwind CSS v4)
-│  ├─ App.tsx                    App shell, style switching & event wiring
+│  ├─ App.tsx                    App shell, stage routing & Tauri event wiring
 │  ├─ index.css                  Theme tokens, 3D cover helpers & motion keyframes
 │  ├─ components/
 │  │  ├─ achievements/           Hub, 2-col list, status panel, Goldberg dialog & popup toast
@@ -167,9 +179,9 @@ xero/
 │  │  ├─ feedback/               Toast pill notifications
 │  │  ├─ intro/                  XERO startup boot intro & synthesized WebAudio chime
 │  │  ├─ layout/                 TitleBar, XeroLogo, TopFilterBar, BackdropLayer, ControlBarHints
-│  │  ├─ library/                3D CoverCarousel3D, CleanGridView, CoverCard (w/ reflections), HUD
+│  │  ├─ library/                CoverCarousel3D, AuroraCoverStrip, CleanGridView, CoverCard, HUD
 │  │  ├─ overlays/               Context menu, drag-drop overlay, cover prompt, active session
-│  │  ├─ settings/               Settings modal, Appearance/Console/Emulators/Folders/Collections tabs
+│  │  ├─ settings/               4-tab Settings modal (Library, Emulators, Appearance, General)
 │  │  └─ ui/                     Shared UI primitives & geometric XeroIcons
 │  ├─ hooks/useInputManager.ts   Unified Xbox / PlayStation / keyboard / mouse controller
 │  ├─ lib/
@@ -177,7 +189,7 @@ xero/
 │  │  ├─ tauri/                  Typed IPC wrappers, dialogs, events, runtime & window helpers
 │  │  ├─ accent.ts               Curated accent presets, WCAG contrast derivation & persistence
 │  │  ├─ theme.ts                Light / Dark / System theme sync
-│  │  └─ uiSound.ts              WebAudio navigation ticks & layout density persistence
+│  │  └─ uiSound.ts              WebAudio navigation ticks & sound toggle persistence
 │  ├─ store/                     Zustand store & slices (library, cover, ui, derived)
 │  └─ types/models.ts            Shared TypeScript models
 ├─ src-tauri/                    Tauri v2 Backend (Rust + SQLite)
@@ -188,22 +200,22 @@ xero/
 │  │  ├─ assets.rs               Managed artwork storage helpers
 │  │  ├─ commands.rs             Tauri IPC command handlers
 │  │  ├─ goldberg_setup.rs       Opt-in DLL backup / swap / restore & CODEX/Goldberg config
-│  │  ├─ launcher.rs             Game spawning, session monitoring & Explorer reveal
+│  │  ├─ launcher.rs             Game spawning, Toolhelp32 child tracking & Explorer reveal
 │  │  ├─ lib.rs                  App state setup, toast window pre-warm & IPC registration
 │  │  ├─ scanner.rs              Directory scanning & dropped-file inspection
-│  │  ├─ watcher.rs              Floating always-on-top unlock toast window controller
+│  │  ├─ watcher.rs              Floating always-on-top non-activating unlock toast window controller
 │  │  └─ xero_achievement_bridge.rs  Adapter connecting SQLite/launcher/toast to achievement-watcher
 │  └─ tauri.conf.json
 └─ achievement-watcher/          Standalone passive Rust crate (zero Tauri/SQLite deps)
    ├─ src/
-   │  ├─ parsers/                JSON (Goldberg + Steam librarycache), INI (CODEX/SSE), CSV/TXT
+   │  ├─ parsers/                JSON (Goldberg + Steam), INI (UTF-16/UTF-8), Steam binary VDF, CSV/TXT
    │  ├─ diff.rs                 Silent baseline & unlock transition diffing
    │  ├─ discovery.rs            Multi-root save file & schema discovery
    │  ├─ local_file.rs           Generated local tracking JSON helpers
    │  ├─ queue.rs                Spaced FIFO notification queue
    │  ├─ schema.rs               Steam Web API / GetGameAchievements / HTML fallback + JSON cache
    │  ├─ types.rs                Config, modes & event payloads
-   │  ├─ watcher.rs              Debounced filesystem monitor
+   │  ├─ watcher.rs              Immediate / debounced filesystem monitor & FNV-1a hashing
    │  └─ lib.rs                  Public AchievementWatcher API
    └─ README.md
 ```

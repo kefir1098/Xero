@@ -51,7 +51,6 @@ export const AchievementsView: React.FC = () => {
   const [filterMode, setFilterMode] = useState<"all" | "unlocked" | "locked">("all");
   const [sortMode, setSortMode] = useState<AchievementSort>("default");
   const [query, setQuery] = useState("");
-  const [confirmCatalogLookup, setConfirmCatalogLookup] = useState(false);
   const [focusZone, setFocusZone] = useState<"sidebar" | "grid">("grid");
   const [focusedAchIndex, setFocusedAchIndex] = useState(0);
   const [steamApiInspection, setSteamApiInspection] =
@@ -98,7 +97,6 @@ export const AchievementsView: React.FC = () => {
 
   // Reload the achievement list whenever the selected game or its counters change.
   useEffect(() => {
-    setConfirmCatalogLookup(false);
     setQuery("");
     if (!selectedGame) {
       setAchievements([]);
@@ -182,7 +180,6 @@ export const AchievementsView: React.FC = () => {
 
   const handleLoadAchievements = async (allowTitleLookup: boolean) => {
     if (!selectedGame || fetchingRemote || syncingAll) return;
-    setConfirmCatalogLookup(false);
     setFetchingRemote(true);
     try {
       const res = await api.loadGameAchievements(
@@ -385,15 +382,6 @@ export const AchievementsView: React.FC = () => {
   }
 
   // ---- Derived totals ------------------------------------------------------------
-  const totalUnlockedAll = games.reduce(
-    (sum, g) => sum + (g.achievementsUnlocked || 0),
-    0
-  );
-  const totalPossibleAll = games.reduce(
-    (sum, g) => sum + (g.achievementsTotal || 0),
-    0
-  );
-
   const unlockedCount = selectedGame?.achievementsUnlocked ?? 0;
   const totalCount = selectedGame?.achievementsTotal ?? 0;
   const completionPct =
@@ -656,8 +644,6 @@ export const AchievementsView: React.FC = () => {
             setFocusZone("sidebar");
           }}
           zoneActive={focusZone === "sidebar"}
-          totalUnlockedAll={totalUnlockedAll}
-          totalPossibleAll={totalPossibleAll}
           unloadedCount={unloadedSyncTargets.length}
           syncingAll={syncingAll}
           syncProgress={syncAllProgress}
@@ -692,25 +678,16 @@ export const AchievementsView: React.FC = () => {
 
                     {!isSteamDetected &&
                       !isConsoleRom &&
-                      (selectedGame.achievementStatus === "unsupported" ? (
+                      selectedGame.achievementStatus === "unsupported" && (
                         <button
                           type="button"
                           disabled={fetchingRemote || syncingAll}
                           onClick={() => void handleResetStatus()}
-                          className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
+                          className="ml-2 cursor-pointer text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
                         >
                           Reset Status
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={fetchingRemote || syncingAll}
-                          onClick={() => void handleLoadAchievements(false)}
-                          className="ml-2 text-[11px] font-semibold text-slate-400 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-700 hover:decoration-slate-500 disabled:opacity-50 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-200 dark:hover:decoration-slate-400"
-                        >
-                          Mark as None
-                        </button>
-                      ))}
+                      )}
                   </div>
                 )}
 
@@ -787,8 +764,6 @@ export const AchievementsView: React.FC = () => {
                     isSteamDetected={isSteamDetected}
                     isConsoleRom={isConsoleRom}
                     fetchingRemote={fetchingRemote || syncingAll}
-                    confirmCatalogLookup={confirmCatalogLookup}
-                    onSetConfirmCatalogLookup={setConfirmCatalogLookup}
                     onLoadAchievements={handleLoadAchievements}
                     onImportFromFile={handleImportFromFile}
                     showAutoTracking={showGoldbergButton}
@@ -801,9 +776,16 @@ export const AchievementsView: React.FC = () => {
                 {selectedGame.achievementFilePath && (
                   <div
                     title={selectedGame.achievementFilePath}
-                    className="mt-2.5 max-w-xl truncate font-mono text-[10px] text-slate-500/90 dark:text-slate-400/80"
+                    className="mt-2.5 flex max-w-xl items-center gap-1.5 text-[11px] font-medium text-slate-500/90 dark:text-slate-400/80"
                   >
-                    Watching: {selectedGame.achievementFilePath}
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    <span className="truncate">
+                      Watching{" "}
+                      <span className="font-mono">
+                        {selectedGame.achievementFilePath.split(/[\\/]/).pop() ||
+                          selectedGame.achievementFilePath}
+                      </span>
+                    </span>
                   </div>
                 )}
               </div>
